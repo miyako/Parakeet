@@ -92,7 +92,12 @@ class CompilerTests(unittest.TestCase):
         outside.mkdir()
         sentinel = outside / "keep"
         sentinel.write_text("not compiler output")
-        (self.project.parent / "DerivedData").symlink_to(outside)
+        existing = self.project.parent / "DerivedData"
+        if existing.is_symlink() or existing.is_file():
+            existing.unlink()
+        elif existing.is_dir():
+            shutil.rmtree(existing)
+        existing.symlink_to(outside)
         with self.assertRaisesRegex(ValueError, "symlinks"):
             compiler.compile_component(self.root, "/fake/tool4d")
         self.assertEqual(sentinel.read_text(), "not compiler output")

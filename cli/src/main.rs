@@ -12,6 +12,7 @@ mod engine;
 mod error;
 mod model;
 mod protocol;
+mod runtime;
 mod serve;
 mod signals;
 
@@ -24,6 +25,7 @@ pub const CLI_VERSION: &str = env!("CARGO_PKG_VERSION");
 fn main() -> ExitCode {
     // A Ctrl-C during `serve` must flush the model tail before exiting.
     signals::install();
+    runtime::prepare();
     let argv: Vec<String> = std::env::args().skip(1).collect();
     match run(&argv) {
         Ok(code) => ExitCode::from(code as u8),

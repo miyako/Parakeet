@@ -20,14 +20,16 @@ from initialize import validate as validate_initialization
 
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGETS = ("macos-x64", "macos-arm64", "windows-x64")
-# Additional CLI asset: cross-built on the native Intel Windows runner, so it
-# carries a build manifest with execution "not_run" and is never component
-# resource evidence.
+# Resource-evidence targets: each one is built and executed on its own native
+# runner. macOS ships arm64 only; Microsoft stopped publishing Intel/universal
+# ONNX Runtime binaries after 1.23, and the pinned CLI requires the 1.24+ API.
+TARGETS = ("macos-arm64", "windows-x64")
+# Additional released CLI asset: cross-built on the native Windows x64 runner,
+# so its manifest records execution "not_run" and it is not component resource
+# evidence.
 EXTRA_TARGETS = ("windows-arm64",)
-CLI_ASSET_NAMES = {"macos-universal": "macos-universal",
-                   "windows-x64": "windows-x64",
-                   "windows-arm64": "windows-arm64"}
+PLATFORM_FOLDERS = {"macos-arm64": "macOS", "windows-x64": "Windows",
+                    "windows-arm64": "Windows-arm64"}
 TOOL4D_DOWNLOAD_HOSTS = {"resources-download.4d.com", "builds2.4d.com"}
 SEMVER = r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
 
@@ -90,14 +92,14 @@ def load_config(root=ROOT, *, initialized=False, repository=None, tag=None):
 def matrix(config):
     if not config["initialized"]:
         return {"include": []}
-    runners = ("macos-15-intel", "macos-26", "windows-2022")
+    runners = ("macos-26", "windows-2022")
     return {"include": [
         {"target": target, "runner": runner, "language": config["language"]}
         for target, runner in zip(TARGETS, runners)
     ]}
 
 
-CLI_ASSET_ORDER = ("macos-universal", "windows-x64", "windows-arm64")
+CLI_ASSET_ORDER = ("macos-arm64", "windows-x64", "windows-arm64")
 
 
 def cli_asset_paths(root, config):
@@ -109,61 +111,65 @@ def cli_executable_name(config, target):
     return config["cli"] + (".exe" if target.startswith("windows") else "")
 
 
-def write_cli_asset(archive, executable, arcname):
-    """Write a deterministic single-executable ZIP with an executable mode."""
-    info = zipfile.ZipInfo(arcname, date_time=(1980, 1, 1, 0, 0, 0))
-    info.compress_type = zipfile.ZIP_DEFLATED
-    info.create_system = 3
-    info.external_attr = (stat.S_IFREG | 0o755) << 16
+def write_cli_asset(archive, entries):
+    """Write a deterministic ZIP of the executable and its runtime library."""
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as packed:
-        packed.writestr(info, executable.read_bytes())
+        for path, arcname in entries:
+            info = zipfile.ZipInfo(arcname, date_time=(1980, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.create_system = 3
+            info.external_attr = (stat.S_IFREG | 0o755) << 16
+            packed.writestr(info, Path(path).read_bytes())
 
 
 def assemble(root=ROOT):
     from build_provenance import verify
+    import onnx_runtime
+
     root = Path(root)
     config = load_config(root, initialized=True, repository=os.environ.get("GITHUB_REPOSITORY"))
     destination = root / "component" / config["repository"] / "Resources" / "bin"
     if any(path.is_symlink() for path in [destination, *destination.parents]):
         raise ValueError("resource assembly destination must not traverse symlinks")
-    mac = destination / "macOS" / config["cli"]
-    windows = destination / "Windows" / cli_executable_name(config, "windows-x64")
-    inputs = [root / "build" / target / cli_executable_name(config, target) for target in TARGETS]
-    if not all(path.is_file() and not path.is_symlink() for path in inputs):
-        raise ValueError("all three native build artifacts are required")
-    for target, path in zip(TARGETS, inputs):
-        verify(root, target, path)
-    optional = []
+    # A Rust CLI ships ONNX Runtime beside the executable; other languages
+    # bundle nothing extra.
+    bundled = config["language"] == "rust"
+    if bundled:
+        onnx_runtime.versions(root)  # the reported version and the pins must agree
+
+    def artifacts(target):
+        directory = root / "build" / target
+        executable = directory / cli_executable_name(config, target)
+        library = directory / onnx_runtime.library_name(root, target) if bundled else None
+        required = [executable] if library is None else [executable, library]
+        if not all(path.is_file() for path in required) or any(
+                path.is_symlink() for path in required):
+            raise ValueError("native build artifacts are required for " + target)
+        verify(root, target, executable, library)
+        return executable, library
+
+    bundles = [(target, *artifacts(target)) for target in TARGETS]
     for target in EXTRA_TARGETS:
-        path = root / "build" / target / cli_executable_name(config, target)
-        if path.is_file() and not path.is_symlink():
-            verify(root, target, path)
-            optional.append((target, path))
-    mac.parent.mkdir(parents=True, exist_ok=True)
-    windows.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["lipo", "-create", str(inputs[0]), str(inputs[1]), "-output", str(mac)], check=True)
-    # One architecture per call: lipo on macOS 27 parses a second architecture
-    # after -verify_arch as another input file ("requires exactly one input file").
-    for arch in ("x86_64", "arm64"):
-        subprocess.run(["lipo", str(mac), "-verify_arch", arch], check=True)
-    mac.chmod(0o755)
-    shutil.copyfile(inputs[2], windows)
-    windows.chmod(0o755)
+        directory = root / "build" / target
+        if (directory / cli_executable_name(config, target)).is_file():
+            bundles.append((target, *artifacts(target)))
+    if {target for target, _, _ in bundles} != {*TARGETS, *EXTRA_TARGETS}:
+        raise ValueError("all three released CLI builds are required for assembly")
     dist = root / "dist"
     dist.mkdir(parents=True, exist_ok=True)
-    assets = [(dist / (config["cli"] + "-macos-universal.zip"), mac, config["cli"]),
-              (dist / (config["cli"] + "-windows-x64.zip"), windows, windows.name)]
-    for target, path in optional:
-        bundled = destination / "Windows-arm64" / cli_executable_name(config, target)
-        bundled.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(path, bundled)
-        bundled.chmod(0o755)
-        assets.append((dist / (config["cli"] + "-" + CLI_ASSET_NAMES[target] + ".zip"),
-                       bundled, bundled.name))
-    for archive, executable, arcname in assets:
+    for target, executable, library in bundles:
+        folder = destination / PLATFORM_FOLDERS[target]
+        folder.mkdir(parents=True, exist_ok=True)
+        staged = []
+        for source in [executable] if library is None else [executable, library]:
+            copy = folder / source.name
+            shutil.copyfile(source, copy)
+            copy.chmod(0o755)
+            staged.append((copy, copy.name))
+        archive = dist / (config["cli"] + "-" + target + ".zip")
         if archive.exists():
             archive.unlink()
-        write_cli_asset(archive, executable, arcname)
+        write_cli_asset(archive, staged)
     from generate_icons import generate as copy_icons
     copy_icons(root)  # logo.png/logo.svg from assets/ into the same Resources folder
     return destination

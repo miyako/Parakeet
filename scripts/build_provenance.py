@@ -46,21 +46,34 @@ def commit(root):
     return lines[1]
 
 
-def record(root, target, executable, tested, toolchain):
+def record(root, target, executable, tested, toolchain, runtime=None):
     status = {"schema": 1, "target": target, "source_sha256": source_digest(root),
               "commit": commit(root), "binary_sha256": sha256(executable),
               "execution": "passed" if tested else "not_run", "toolchain": toolchain}
+    if runtime is not None:
+        # The bundled ONNX Runtime library is a released artifact too, so its
+        # digest is part of the same-source evidence rather than a loose file.
+        status["runtime"] = {"name": Path(runtime).name, "sha256": sha256(runtime)}
     executable.with_name("build-manifest.json").write_text(json.dumps(status, indent=2) + "\n")
     return status
 
 
-def verify(root, target, executable):
+def verify(root, target, executable, runtime=None):
     manifest = executable.with_name("build-manifest.json")
     if not manifest.is_file() or manifest.is_symlink():
         raise ValueError("missing build-manifest.json; rebuild all targets from the current source")
     status = json.loads(manifest.read_text())
     expected = {"target": target, "source_sha256": source_digest(root),
                 "commit": commit(root), "binary_sha256": sha256(executable)}
+    if "runtime" in status:
+        recorded = status["runtime"]
+        if (not isinstance(recorded, dict) or runtime is None
+                or not isinstance(recorded.get("name"), str)
+                or recorded.get("name") != Path(runtime).name
+                or recorded.get("sha256") != sha256(runtime)):
+            raise ValueError("stale or mixed-source CLI runtime library: " + target)
+    elif runtime is not None:
+        raise ValueError("build manifest does not bind the bundled runtime library: " + target)
     mismatched = sorted(name for name, value in expected.items() if status.get(name) != value)
     if mismatched:
         raise ValueError("stale or mixed-source CLI build manifest ({}): {}".format(

@@ -77,7 +77,7 @@ def configuration(root):
     require(isinstance(value, dict) and set(value) == {"schema", "profile", "version_surfaces"},
             "unsupported configuration fields")
     require(type(value["schema"]) is int and value["schema"] == 1
-            and value["profile"] == "cli-universal-v1", "unsupported workflow profile")
+            and value["profile"] == "cli-native-v1", "unsupported workflow profile")
     require(isinstance(value["version_surfaces"], list), "version_surfaces must be an array")
     identities = set()
     for surface in value["version_surfaces"]:
@@ -599,7 +599,7 @@ def validate(root=ROOT):
     if (root / "release-policy.json").exists():
         regular(root, "release-policy.json")
     regular(root, "tooling/requirements-workflow.txt")
-    return {"schema": 1, "profile": "cli-universal-v1", "status": "passed"}
+    return {"schema": 1, "profile": "cli-native-v1", "status": "passed"}
 
 
 def github_metadata(root, arguments):

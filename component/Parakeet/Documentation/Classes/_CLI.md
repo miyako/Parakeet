@@ -16,7 +16,7 @@ File to a physical path using `File(file.platformPath; fk platform path)`, then
 delegates to `_Process`. There is deliberately no PATH search, permission repair,
 shell, download or queue.
 
-macOS default/`macOS-universal` uses the two-slice executable. Windows requires
+macOS default/`macOS-arm64` uses the two-slice executable. Windows requires
 an explicit `Windows-x64` or `Windows-arm64` selection; an unknown target or OS
 returns an explicit error. The Windows ARM64 executable is a genuine native
 build, but 4D itself running natively on Windows ARM64 is not part of the

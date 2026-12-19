@@ -22,7 +22,9 @@ from compile_component import input_digest, input_hashes, output_digest
 
 
 COMPILE_TARGETS = {"x86_64_generic", "arm64_macOS_lib"}
-RUNTIME_NOTICES = {"go": "Go-LICENSE.txt", "rust": "Rust-LICENSE-MIT.txt"}
+RUNTIME_NOTICES = {"go": ["Go-LICENSE.txt"], "rust": ["Rust-LICENSE-MIT.txt"]}
+# Bundled third-party runtime libraries need their own redistribution notice.
+BUNDLED_NOTICES = ["ONNXRuntime-LICENSE.txt"]
 EXCLUDED = {"data", "logs", ".git", ".ds_store", "__macosx"}
 
 
@@ -39,22 +41,25 @@ def write_zip(stream, entries):
             archive.writestr(info, content, compresslevel=9)
 
 
-def validate_resources(component, cli):
-    mac = component / "Resources" / "bin" / "macOS" / cli
-    windows = component / "Resources" / "bin" / "Windows" / (cli + ".exe")
-    for path in (mac, windows):
-        if not path.is_file() or path.is_symlink():
-            raise ValueError(f"missing regular native resource: {path}")
-    data = mac.read_bytes()
+MACHO_ARM64 = 0x0100000C
+MACHO_X86_64 = 0x01000007
+MACHO_DYLIB = 6
+PE_X64 = 0x8664
+PE_ARM64 = 0xAA64
+
+
+def macho_slices(data):
+    """Return (cputype, filetype) for each slice of a thin or universal Mach-O."""
     if len(data) < 8 or data[:4] not in (b"\xca\xfe\xba\xbe", b"\xca\xfe\xba\xbf"):
-        raise ValueError("macOS resource must be a universal Mach-O")
+        if len(data) < 32 or data[:4] != b"\xcf\xfa\xed\xfe":
+            return None
+        return {(struct.unpack_from("<I", data, 4)[0], struct.unpack_from("<I", data, 12)[0])}
     wide = data[:4] == b"\xca\xfe\xba\xbf"
     count = struct.unpack_from(">I", data, 4)[0]
     entry_size = 32 if wide else 20
-    if count != 2 or len(data) < 8 + count * entry_size:
-        raise ValueError("universal resource must contain exactly Intel and ARM slices")
-    architectures = set()
-    ranges = []
+    if not 0 < count <= 8 or len(data) < 8 + count * entry_size:
+        raise ValueError("invalid universal Mach-O header")
+    ranges, slices = [], set()
     for index in range(count):
         position = 8 + index * entry_size
         cpu = struct.unpack_from(">I", data, position)[0]
@@ -66,18 +71,47 @@ def validate_resources(component, cli):
         if any(offset < end and start < offset + size for start, end in ranges):
             raise ValueError("overlapping Mach-O slices")
         ranges.append((offset, offset + size))
-        architectures.add(cpu)
-    if architectures != {0x01000007, 0x0100000C}:
-        raise ValueError("macOS resource must contain x86_64 and arm64")
-    data = windows.read_bytes()
+        slices.add((cpu, struct.unpack_from("<I", data, offset + 12)[0]))
+    return slices
+
+
+def pe_machine(data):
     if len(data) < 64 or data[:2] != b"MZ":
-        raise ValueError("Windows resource must be a PE executable")
+        return None
     offset = struct.unpack_from("<I", data, 0x3C)[0]
     if (offset < 64 or len(data) < offset + 26 or data[offset:offset + 4] != b"PE\0\0"
-            or struct.unpack_from("<H", data, offset + 4)[0] != 0x8664
             or struct.unpack_from("<H", data, offset + 24)[0] != 0x20B):
-        raise ValueError("Windows resource must have an x64 PE32+ header")
-    return mac, windows
+        raise ValueError("Windows resource must be a PE32+ executable or library")
+    return struct.unpack_from("<H", data, offset + 4)[0]
+
+
+def validate_resources(component, cli, language=None):
+    """Every released CLI needs its executable; Rust also ships ONNX Runtime."""
+    binaries = {"macOS": cli, "Windows": cli + ".exe", "Windows-arm64": cli + ".exe"}
+    libraries = ({"macOS": "libonnxruntime.dylib", "Windows": "onnxruntime.dll",
+                  "Windows-arm64": "onnxruntime.dll"} if language in (None, "rust") else {})
+    paths = {folder: component / "Resources" / "bin" / folder / name
+             for folder, name in binaries.items()}
+    library_paths = {folder: component / "Resources" / "bin" / folder / name
+                     for folder, name in libraries.items()}
+    for path in (*paths.values(), *library_paths.values()):
+        if not path.is_file() or path.is_symlink():
+            raise ValueError(f"missing regular native resource: {path}")
+    slices = macho_slices(paths["macOS"].read_bytes())
+    if not slices or not all(cpu == MACHO_ARM64 for cpu, _ in slices):
+        raise ValueError("macOS resource must be an arm64 Mach-O executable")
+    for folder, machine in (("Windows", PE_X64), ("Windows-arm64", PE_ARM64)):
+        if pe_machine(paths[folder].read_bytes()) != machine:
+            raise ValueError(f"{folder} resource must be a {machine:#x} PE32+ executable")
+    if library_paths:
+        library = macho_slices(library_paths["macOS"].read_bytes())
+        if not library or not all(cpu == MACHO_ARM64 and kind == MACHO_DYLIB
+                                  for cpu, kind in library):
+            raise ValueError("macOS runtime library must be an arm64 Mach-O dylib")
+        for folder, machine in (("Windows", PE_X64), ("Windows-arm64", PE_ARM64)):
+            if pe_machine(library_paths[folder].read_bytes()) != machine:
+                raise ValueError(f"{folder} runtime library must be a {machine:#x} PE32+ library")
+    return paths["macOS"], paths["Windows"]
 
 
 def input_diff(root, status):
@@ -172,11 +206,11 @@ def package(root=ROOT, *, repository=None, tag=None, language=None, allow_input_
     component = root / "component" / config["repository"]
     if component.is_symlink() or component.parent.is_symlink():
         raise ValueError("component directories must not be symlinks")
-    validate_resources(component, config["cli"])
-    if config["language"] in RUNTIME_NOTICES:
-        notice = component / "Resources/licenses" / RUNTIME_NOTICES[config["language"]]
+    validate_resources(component, config["cli"], config["language"])
+    for name in (*RUNTIME_NOTICES.get(config["language"], []), *BUNDLED_NOTICES):
+        notice = component / "Resources" / "licenses" / name
         if not notice.is_file() or notice.is_symlink() or not notice.read_bytes().strip():
-            raise ValueError("selected runtime redistribution notice is missing: " + str(notice))
+            raise ValueError("runtime redistribution notice is missing: " + str(notice))
     # 4D's Dependency manager and the 4D Corner show Resources/logo.svg (or logo.png).
     for name in ("logo.svg", "logo.png"):
         logo = component / "Resources" / name
@@ -223,8 +257,9 @@ def package(root=ROOT, *, repository=None, tag=None, language=None, allow_input_
     for name, path in files:
         if name.startswith("Project/"):
             continue
-        executable = name in (f"Resources/bin/macOS/{config['cli']}",
-                              f"Resources/bin/Windows/{config['cli']}.exe")
+        # Every bundled native binary keeps its executable bit: the CLI, and the
+        # runtime library macOS codesigning/notarization and dlopen both need.
+        executable = name.startswith("Resources/bin/")
         library = name.startswith("Libraries/") and path.stat().st_mode & 0o111
         entries.append((prefix + name, path.read_bytes(), 0o755 if executable or library else 0o644))
     write_zip(destination, entries)

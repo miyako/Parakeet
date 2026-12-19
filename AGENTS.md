@@ -392,13 +392,14 @@ python3 scripts/generate_icons.py --check
 python3 scripts/build_cli.py --root . --target macos-arm64
 ```
 
-Choose the actual native target: `macos-x64`, `macos-arm64`, `windows-x64`.
+Choose the actual native target: `macos-arm64`, `windows-x64`.
 `build_cli.py` defaults to native-only; requesting another target without an
 explicit supported cross flag must fail. For Go on a native macOS host only,
 `python3 scripts/build_cli.py --root . --target windows-x64 --cross` produces a
 foreign artifact without claiming native execution. Rust/C++ cross mode fails
-explicitly. Build all
-three native artifacts from the **same commit/input revision** for release.
+explicitly. Build both
+native artifacts from the **same commit/input revision** for release; the
+Windows ARM64 CLI asset is cross-built on the Windows x64 runner.
 Do not combine tracked stale binaries or artifacts from different commits.
 Configured CI tests only the selected language and fails on missing tools.
 Each executable is accompanied by `build/<target>/build-manifest.json`, binding
@@ -412,20 +413,20 @@ Preserve `.gitattributes`: LF text checkout on macOS **and Windows** keeps those
 content hashes identical; automatic CRLF conversion would create different
 inputs despite an identical Git commit.
 
-Resource assembly requires both macOS slices and Windows x64:
+Rust components additionally bundle the pinned ONNX Runtime library
+(`cli/onnxruntime.json`, installed by `scripts/onnx_runtime.py`), and the CLI
+records its digest in the same build manifest. Resource assembly therefore
+requires the macOS arm64, Windows x64 and Windows ARM64 artifact sets
+(executable **and** runtime library each):
 
 ```sh
 python3 scripts/ci_config.py assemble --root .
 ```
 
-The genuine lipo verification order is file first, **one architecture per
-call**: `lipo <universal-file> -verify_arch x86_64`, then
-`lipo <universal-file> -verify_arch arm64`. Not
-`lipo -verify_arch x86_64 arm64 <file>`; and on macOS 27
-`lipo <file> -verify_arch x86_64 arm64` also fails ("-verify_arch requires
-exactly one input file"). Create with
-`lipo -create <intel-file> <arm-file> -output <universal-file>`.
-Check native dynamic dependencies and preserve executable ZIP modes.
+macOS ships arm64 only: Microsoft stopped publishing Intel/universal ONNX
+Runtime binaries after 1.23 and the pinned CLI requires the 1.24+ API, so there
+is no Intel slice to combine and no `lipo` step. Check native dynamic
+dependencies and preserve executable ZIP modes.
 
 ### Optional local orchestration, not a release shortcut
 
@@ -461,6 +462,7 @@ tests the native CLI and may separately run Intel CLI vectors through Rosetta
 when available. Rosetta evidence is **translated execution**, not native Intel
 execution or Intel 4D loading. If unavailable, that check remains `not_run`;
 Windows native execution remains unverified regardless of successful cross-build.
+The macOS CLI is arm64 only, so Apple-silicon hosts are the only macOS target.
 
 Evidence is written to `build/acceptance.json`; a successful pack produces
 `dist/<repository>.zip`. A partially validated local package is **NOT release
@@ -710,10 +712,10 @@ dispatches, builds, publishes or accesses credentials. CI and both manual action
 enforce it before their work; initialization rejects an invalid inherited
 contract before destination writes.
 
-`workflow-contract.json` selects the sole supported `cli-universal-v1` profile:
-native macOS Intel/ARM and Windows x64 CLI builds, universal resource assembly,
-macOS ARM64 tool4d source/compiled-package checks, and explicit unexecuted
-Intel/Windows 4D evidence. It does not add new platform support or make
+`workflow-contract.json` selects the sole supported `cli-native-v1` profile:
+native macOS ARM64 and Windows x64 CLI builds (plus the cross-built Windows
+ARM64 asset), bundled-runtime resource assembly, macOS ARM64 tool4d
+source/compiled-package checks, and explicit unexecuted Windows 4D evidence. It does not add new platform support or make
 mandatory gates editable. Keep destination identity/language in `template.json`,
 compiler pins in `package.json.tool`, dependencies in selected-language
 manifests/lockfiles, and signing in `release-policy.json`.
@@ -913,7 +915,7 @@ The helper's JSON statuses are strictly `passed` / `failed` / `not_run`.
 | Source 4D host | Fresh host report and actual namespaced calls | Only the observed native host |
 | 4D compilation | Fresh success, targets/project and input digest | Not host/package acceptance |
 | ZIP/package integrity | Names, source stripping, modes, explicit directories, libraries | Not runtime loading |
-| Compiled 4D host | Unpacked artifact, fresh report, compiled mode true | Intel/Windows 4D remain separate checks |
+| Compiled 4D host | Unpacked artifact, fresh report, compiled mode true | Windows 4D remains a separate check |
 | Dependency-manager install | Actual published asset download/load | Manual local install is not this check |
 | Signing/notarization | Final signed artifact checks, Accepted notarization when enabled | Optional; normally `not_run`, unsigned stated clearly |
 

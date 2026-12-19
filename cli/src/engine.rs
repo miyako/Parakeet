@@ -338,7 +338,7 @@ fn convert(
 /// Compile-time list of execution providers for `backends`.
 pub fn available_backends() -> Vec<Value> {
     vec![
-        json!({"id": "cpu", "available": true, "note": "always available; statically linked ONNX Runtime"}),
+        json!({"id": "cpu", "available": true, "note": format!("always available; bundled ONNX Runtime {}", crate::runtime::VERSION)}),
         json!({"id": "auto", "available": true, "note": "resolves to cpu in this build"}),
         json!({"id": "coreml", "available": false, "note": "not compiled into this build"}),
         json!({"id": "cuda", "available": false, "note": "not compiled into this build (no CUDA toolchain at build time)"}),

@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "version": "1.31.1",
+  "base": "https://github.com/microsoft/onnxruntime/releases/download/v1.31.1",
+  "targets": {
+    "macos-arm64": {
+      "archive": "onnxruntime-osx-arm64-1.31.1.tgz",
+      "member": "onnxruntime-osx-arm64-1.31.1/lib/libonnxruntime.1.31.1.dylib",
+      "library": "libonnxruntime.dylib",
+      "sha256": "2e1344a1926ee50eb25b38153cb6992c3567515aef0e677a1a520a1798896d6f"
+    },
+    "windows-x64": {
+      "archive": "onnxruntime-win-x64-1.31.1.zip",
+      "member": "onnxruntime-win-x64-1.31.1/lib/onnxruntime.dll",
+      "library": "onnxruntime.dll",
+      "sha256": "5869e26bb25314375f2d5ef1877e3ea06b1543d6c710e6e4a1ec2f7177ab4b2c"
+    },
+    "windows-arm64": {
+      "archive": "onnxruntime-win-arm64-1.31.1.zip",
+      "member": "onnxruntime-win-arm64-1.31.1/lib/onnxruntime.dll",
+      "library": "onnxruntime.dll",
+      "sha256": "817f4129073f84f81cde3ff92b1a4e06d007691e7208deed08a8b6d6df143f7f"
+    }
+  }
+}

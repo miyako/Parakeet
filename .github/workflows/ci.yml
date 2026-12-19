@@ -123,17 +123,13 @@ jobs:
           python-version: '3.12'
       - uses: actions/download-artifact@v4
         with:
-          name: cli-macos-x64
-          path: build/macos-x64
-      - uses: actions/download-artifact@v4
-        with:
           name: cli-macos-arm64
           path: build/macos-arm64
       - uses: actions/download-artifact@v4
         with:
           name: cli-windows-x64
           path: build/windows-x64
-      - name: Assemble universal macOS and x64 Windows resources
+      - name: Assemble macOS and Windows resources
         id: assemble
         run: python scripts/ci_config.py assemble
       - uses: actions/upload-artifact@v4

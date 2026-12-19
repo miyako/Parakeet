@@ -96,7 +96,7 @@ class WorkflowTests(unittest.TestCase):
             workflow_contract.validate(self.root)
         path.write_text(text)
         (self.root / "workflow-contract.json").write_text(
-            '{"schema":1,"schema":1,"profile":"cli-universal-v1","version_surfaces":[]}')
+            '{"schema":1,"schema":1,"profile":"cli-native-v1","version_surfaces":[]}')
         with self.assertRaisesRegex(ValueError, "duplicate"):
             workflow_contract.validate(self.root)
 

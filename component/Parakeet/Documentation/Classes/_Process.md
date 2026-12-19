@@ -10,6 +10,12 @@ command line without launching anything; the streaming session uses it with its
 own `4D.SystemWorker`. It returns an empty Text when an argument cannot be
 represented safely.
 
+`argumentsError(arguments : Collection) : Object` returns the specific
+`invalid_argument` envelope for the first unusable argument (`Arguments must be
+Text, File or Folder`, or `NUL is not permitted in process arguments`) and Null
+when every argument is representable. `execute` calls it before quoting so a
+caller never sees a misleading "required inputs" message.
+
 `cs._Process.new().execute(file : 4D.File; arguments : Collection) : Object`
 is the generic synchronous process adapter. Arguments must be Text, File or
 Folder. File/Folder values are expanded to physical POSIX paths on macOS or

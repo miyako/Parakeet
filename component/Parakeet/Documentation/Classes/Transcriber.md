@@ -7,10 +7,10 @@ PATH lookup, download or host-installed plug-in is involved.
 ```4d
 var $transcriber : cs.Parakeet.Transcriber
 
-$transcriber:=cs.Parakeet.Transcriber.new("macOS-universal")
+$transcriber:=cs.Parakeet.Transcriber.new("macOS-arm64")
 ```
 
-`target` selects the bundled executable folder: `"macOS-universal"` on macOS,
+`target` selects the bundled executable folder: `"macOS-arm64"` on macOS,
 `"Windows-x64"` or `"Windows-arm64"` on Windows.
 
 `version()` returns the CLI identity, for example
@@ -46,7 +46,7 @@ An error raised by the CLI itself keeps the CLI code (`model_error`,
 ```4d
 var $result : Object
 
-$result:=cs.Parakeet.Transcriber.new("macOS-universal")\
+$result:=cs.Parakeet.Transcriber.new("macOS-arm64")\
   .transcribeFile("/Audio/meeting.wav"; New object("model"; "/Models/parakeet-tdt-0.6b-v3"; "timestamps"; "words"))
 
 If ($result.ok)
@@ -147,7 +147,7 @@ the CLI default".
 
 ```4d
 // On Exit
-cs.Parakeet.Transcriber.new("macOS-universal").terminate()
+cs.Parakeet.Transcriber.new("macOS-arm64").terminate()
 ```
 
 * Sessions unregister themselves when they finish, so repeated

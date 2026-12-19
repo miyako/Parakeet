@@ -27,7 +27,7 @@ HOST_StatusFile:=$statusFile
 HOST_Phase:="constructor"
 HOST_PreviousHandler:=Method called on error(ek local)
 ON ERR CALL("Host_error"; ek local)
-$target:="macOS-universal"
+$target:="macOS-arm64"
 If (Is Windows)
 	$target:="Windows-x64"
 End if

@@ -141,6 +141,8 @@ class SigningTests(unittest.TestCase):
         (component / "Project/example-component.4DProject").rename(component / "Project/AdoptionTest.4DProject")
         (component / "Resources/bin/macOS/example-cli").rename(component / "Resources/bin/macOS/adoption-cli")
         (component / "Resources/bin/Windows/example-cli.exe").rename(component / "Resources/bin/Windows/adoption-cli.exe")
+        (component / "Resources/bin/Windows-arm64/example-cli.exe").rename(
+            component / "Resources/bin/Windows-arm64/adoption-cli.exe")
         (component / "Project/Sources/settings.4DSettings").write_text(
             '<preferences><com.4d><general component_classStore_name="AdoptionTest"/></com.4d></preferences>')
         (component / "Project/Sources/catalog.4DCatalog").write_text('<base name="AdoptionTest"/>')
@@ -576,7 +578,8 @@ class SigningTests(unittest.TestCase):
         self.assertEqual(len(searches[1][searches[1].index("-s") + 1:]), 1)
         self.assertFalse(any(args[1] == "default-keychain" for args in calls))
         signed = [args for args in calls if args[0] == signing.CODESIGN and args[1] == "--force"]
-        self.assertEqual(len(signed), 3)
+        # CLI, bundled ONNX Runtime dylib, static 4D library and the DMG.
+        self.assertEqual(len(signed), 4)
         lookup_index = next(i for i, args in enumerate(calls) if args[1] == "find-identity")
         self.assertLess(calls.index(imported), lookup_index)
         self.assertLess(lookup_index, calls.index(signed[0]))
@@ -660,7 +663,7 @@ class SigningTests(unittest.TestCase):
         self.assertEqual(len(poisoned), 1)
         with zipfile.ZipFile(self.unsigned) as archive:
             self.assertEqual(archive.read("AdoptionTest.4dbase/Resources/bin/macOS/adoption-cli"),
-                             delivery.synthetic_universal() + b"signature")
+                             delivery.synthetic_mach() + b"signature")
 
 
 if __name__ == "__main__":

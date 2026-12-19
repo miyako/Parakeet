@@ -13,7 +13,7 @@
 | ASR library        | `parakeet-rs`             |
 | IPC                | Versioned NDJSON          |
 | Process management | `4D.SystemWorker`         |
-| macOS              | Universal arm64 + x86_64  |
+| macOS              | Apple silicon (arm64)     |
 | Windows            | x64                       |
 
 The CLI is an independently usable application. The 4D component is a thin integration layer.
@@ -474,7 +474,7 @@ Construction:
 ```
 var $transcriber : cs.Parakeet.Transcriber
 
-$transcriber:=cs.Parakeet.Transcriber.new("macOS-universal")
+$transcriber:=cs.Parakeet.Transcriber.new("macOS-arm64")
 ```
 
 ### **Methods**
@@ -593,12 +593,11 @@ GitHub+1
 
 ## **8. Packaging**
 
-| Target          | Requirement            |
-| --------------- | ---------------------- |
-| macOS arm64     | Native binary          |
-| macOS x86_64    | Native binary          |
-| macOS Universal | Combined with `lipo`   |
-| Windows x64     | MSVC native executable |
+| Target          | Requirement                          |
+| --------------- | ------------------------------------ |
+| macOS arm64     | Native binary + `libonnxruntime.dylib` |
+| Windows x64     | MSVC native executable + `onnxruntime.dll` |
+| Windows ARM64   | Cross-built on the Windows x64 runner |
 
 Use the established 4D component template for package layout and release conventions.
 

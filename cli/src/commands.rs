@@ -20,7 +20,7 @@ pub fn version_payload() -> Value {
         "cli": "parakeet-cli",
         "defaultModel": DEFAULT_MODEL_ID,
         "parakeet-rs": "0.5.0",
-        "onnxruntime": "linked statically",
+        "onnxruntime": crate::runtime::VERSION,
     })
 }
 

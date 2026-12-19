@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # Protocol example rewritten by Bump version: {"protocol":1,"version":"0.1.0",...}
 VERSION_CASE = {"protocol": 1, "version": None, "cli": "parakeet-cli",
                 "defaultModel": "nvidia/parakeet-tdt-0.6b-v3",
-                "parakeet-rs": "0.5.0", "onnxruntime": "linked statically"}
+                "parakeet-rs": "0.5.0", "onnxruntime": "1.31.1"}
 
 
 def json_line(value):

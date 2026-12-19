@@ -536,9 +536,10 @@ def sign_release(root=ROOT, env=None, *, require_apple_signing=False):
             payload, staged = prepare_payload(root, scratch, config, unsigned)
             before = snapshot(staged)
             mac = staged / "Resources/bin/macOS" / config["cli"]
+            runtime = staged / "Resources/bin/macOS" / "libonnxruntime.dylib"
             libraries = [path for path in sorted((staged / "Libraries").rglob("*"))
                          if path.is_file()]
-            signed = [mac]
+            signed = [mac, runtime]
             for path in libraries:
                 try:
                     macho_architectures(path)

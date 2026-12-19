@@ -15,7 +15,11 @@ default = []
 # The released binaries are CPU only; acceleration is a separate deliberate build.
 
 [dependencies]
-parakeet-rs = { version = "=0.5.0", default-features = false, features = ["cpu", "ort-defaults", "api-28"] }
+parakeet-rs = { version = "=0.5.0", default-features = false, features = ["cpu", "api-28"] }
+# ONNX Runtime is loaded from the library that ships beside the executable, so
+# every release target links the same way and no toolchain-specific static
+# archive is required.
+ort = { version = "=2.0.0-rc.15", features = ["load-dynamic"] }
 serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "=1.0.157"
 thiserror = "=2.0.21"

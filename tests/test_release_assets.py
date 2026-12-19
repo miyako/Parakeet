@@ -81,7 +81,7 @@ class ReleaseAssetsTests(unittest.TestCase):
             assets = self.verify()
         self.assertEqual([path.name for path in assets],
                          ["example-component.zip",
-                          "example-cli-macos-universal.zip",
+                          "example-cli-macos-arm64.zip",
                           "example-cli-windows-x64.zip",
                           "example-cli-windows-arm64.zip",
                           "example-component.acceptance.json"])
@@ -307,7 +307,8 @@ class ReleaseAssetsTests(unittest.TestCase):
             "zip": {"stapled": False, "notarizedViaDMG": True, "origin": "final-mounted-accepted-DMG",
                     "sha256": self.report["artifact"]["sha256"]},
             "signedFiles": [{"path": path, "verified": True} for path in (
-                "Resources/bin/macOS/example-cli", "Libraries/lib4d-arm64.dylib")],
+                "Resources/bin/macOS/example-cli", "Libraries/lib4d-arm64.dylib",
+                "Resources/bin/macOS/libonnxruntime.dylib")],
         }
         signing = dmg.with_name(name + "-signing.json")
         signing.write_text(json.dumps(proof))
@@ -408,7 +409,7 @@ class ReleaseAssetsTests(unittest.TestCase):
     def test_failed_or_unexecuted_acceptance_never_mutates_refs_or_releases(self):
         baseline = copy.deepcopy(self.report)
         for check in ("assembly", "package", "compile", "source_host", "compiled_host",
-                      "cli_test_macos-x64", "cli_test_macos-arm64", "cli_test_windows-x64"):
+                      "cli_test_macos-arm64", "cli_test_windows-x64"):
             for status in ("failed", "not_run"):
                 self.report = copy.deepcopy(baseline)
                 self.report["steps"][check]["status"] = status

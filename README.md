@@ -9,7 +9,7 @@ plug-in, no model server and no network connection at run time.
 var $transcriber : cs.Parakeet.Transcriber
 var $result : Object
 
-$transcriber:=cs.Parakeet.Transcriber.new("macOS-universal")
+$transcriber:=cs.Parakeet.Transcriber.new("macOS-arm64")
 $result:=$transcriber.transcribeFile("/Audio/meeting.wav"; New object("model"; "/Models/parakeet-tdt-0.6b-v3"))
 
 If ($result.ok)
@@ -27,7 +27,7 @@ End If
 | Models | `nvidia/parakeet-tdt-0.6b-v3` and the other pinned Parakeet ONNX families |
 | Audio in | 16-bit PCM or 32-bit float WAV files, or a live microphone |
 | Output | Plain text, JSON, SRT or VTT transcripts, word timestamps, speaker labels |
-| Platforms | macOS universal (Intel + Apple silicon), Windows x64, Windows ARM64 |
+| Platforms | macOS Apple silicon, Windows x64, Windows ARM64 |
 | Offline | Yes. Only the one-time model download uses the network |
 
 Transcription runs in a separate process (`4D.SystemWorker`), so long audio does
@@ -88,7 +88,7 @@ $result:=$transcriber.transcribeFile("/Audio/interview.wav"; New object(\
 	"output"; "/Audio/interview.srt"))
 ```
 
-* `$target` is `"macOS-universal"` on macOS, `"Windows-x64"` or
+* `$target` is `"macOS-arm64"` on macOS, `"Windows-x64"` or
   `"Windows-arm64"` on Windows.
 * `transcribeFile` returns `{"ok": true; "value": …}` on success and
   `{"ok": false; "error": {"code": …; "message": …; "details"; …}}` on failure.
@@ -165,7 +165,7 @@ audio. Ask explicitly and surface the answer:
 
 ```4d
 var $permission : Object
-$permission:=cs.Parakeet.Transcriber.new("macOS-universal").permission(True)
+$permission:=cs.Parakeet.Transcriber.new("macOS-arm64").permission(True)
 ```
 
 If permission is denied, `start()` fails with `capture_error` and the system
@@ -178,9 +178,11 @@ still fails with `capture_error`; `devices()` lists what 4D can see.
 ## Engine
 
 The bundled engine is a Rust binary built on
-[parakeet-rs](https://github.com/altunenes/parakeet-rs) 0.5.0 with ONNX Runtime
-linked statically, so no runtime library has to be installed and no second
-window appears. Only the CPU execution provider is compiled into this release:
+[parakeet-rs](https://github.com/altunenes/parakeet-rs) 0.5.0. ONNX Runtime
+1.31.1 ships beside it (`libonnxruntime.dylib` on macOS, `onnxruntime.dll` on
+Windows) and is loaded from that folder, so nothing has to be installed and no
+second window appears. Only the CPU execution provider is compiled into this
+release:
 `backends()` reports `cpu` and `auto` as available and CoreML, CUDA, TensorRT,
 DirectML, WebGPU, Vulkan and Burn as unavailable, which keeps the same binary
 reproducible on every host.
@@ -232,8 +234,9 @@ python3 scripts/package_component.py --tag 0.1.0 --unpack-test
 
 Expectations, gates and evidence rules are in [AGENTS.md](AGENTS.md). Release
 tags are prefix-free (`0.1.0`, never `v0.1.0`). The released CLI assets are
-`parakeet-cli-macos-universal.zip`, `parakeet-cli-windows-x64.zip` and
-`parakeet-cli-windows-arm64.zip`; the component itself is `Parakeet.zip`.
+`parakeet-cli-macos-arm64.zip`, `parakeet-cli-windows-x64.zip` and
+`parakeet-cli-windows-arm64.zip`. Each one contains the executable **and** its
+ONNX Runtime library; keep them together. The component itself is `Parakeet.zip`.
 
 ## Requirements and limits
 

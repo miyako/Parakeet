@@ -11,6 +11,7 @@ import subprocess
 
 from ci_config import EXTRA_TARGETS, ROOT, TARGETS, load_config
 from build_provenance import record, source_digest
+import onnx_runtime
 
 
 def native_target():
@@ -174,6 +175,10 @@ def build(root, target, language=None, cross=False):
             raise ValueError("CMake did not produce the configured executable")
         shutil.copyfile(built, executable)
     executable.chmod(0o755)
+    runtime = None
+    if selected == "rust":
+        # ONNX Runtime ships beside the executable and is loaded at run time.
+        runtime = onnx_runtime.install(root, target, output)
     if source_digest(root) != original_digest:
         raise ValueError("CLI inputs changed during build")
     if target == native:
@@ -181,7 +186,7 @@ def build(root, target, language=None, cross=False):
         if not contract.is_file():
             raise ValueError("tests/cli-contract.json is required; define feature smoke vectors")
         smoke_test(executable, config["version"], contract)
-    record(root, target, executable, target == native, toolchain)
+    record(root, target, executable, target == native, toolchain, runtime)
     return executable
 
 

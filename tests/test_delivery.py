@@ -35,13 +35,20 @@ def synthetic_universal():
     return bytes(result)
 
 
-def synthetic_pe():
+def synthetic_pe(machine=0x8664):
     result = bytearray(128)
     result[:2] = b"MZ"
     struct.pack_into("<I", result, 0x3C, 64)
     result[64:68] = b"PE\0\0"
-    struct.pack_into("<H", result, 68, 0x8664)
+    struct.pack_into("<H", result, 68, machine)
     struct.pack_into("<H", result, 88, 0x20B)
+    return bytes(result)
+
+
+def synthetic_mach(cpu=0x0100000C, filetype=2):
+    """Thin Mach-O fixture: filetype 2 is an executable, 6 a dylib."""
+    result = bytearray(64)
+    struct.pack_into("<IIII", result, 0, 0xFEEDFACF, cpu, 0, filetype)
     return bytes(result)
 
 
@@ -114,16 +121,28 @@ class DeliveryTests(unittest.TestCase):
         documentation.mkdir(parents=True)
         (documentation / "Example.md").write_text("Documentation\n", encoding="utf-8")
         self.mac = self.component / "Resources" / "bin" / "macOS" / "example-cli"
+        self.mac_runtime = self.component / "Resources" / "bin" / "macOS" / "libonnxruntime.dylib"
         self.windows = self.component / "Resources" / "bin" / "Windows" / "example-cli.exe"
-        for path, content in ((self.mac, synthetic_universal()), (self.windows, synthetic_pe())):
-            path.parent.mkdir(parents=True)
+        self.windows_runtime = self.component / "Resources" / "bin" / "Windows" / "onnxruntime.dll"
+        self.windows_arm = self.component / "Resources" / "bin" / "Windows-arm64" / "example-cli.exe"
+        self.windows_arm_runtime = self.component / "Resources" / "bin" / "Windows-arm64" / "onnxruntime.dll"
+        for path, content in ((self.mac, synthetic_mach()),
+                              (self.mac_runtime, synthetic_mach(filetype=6)),
+                              (self.windows, synthetic_pe()),
+                              (self.windows_runtime, synthetic_pe()),
+                              (self.windows_arm, synthetic_pe(0xAA64)),
+                              (self.windows_arm_runtime, synthetic_pe(0xAA64))):
+            path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(content)
         resources = self.component / "Resources"
         (resources / "licenses").mkdir()
-        for language, name in package_component.RUNTIME_NOTICES.items():
-            source = ROOT / ("cli" if json.loads((ROOT / "template.json").read_text())["initialized"] else "cli-starters/" + language) / "licenses" / name
-            # Synthetic delivery tests may select an unrelated language after initialization.
-            (resources / "licenses" / name).write_bytes(source.read_bytes() if source.is_file() else b"synthetic runtime notice")
+        for language, names in package_component.RUNTIME_NOTICES.items():
+            for name in names:
+                source = ROOT / ("cli" if json.loads((ROOT / "template.json").read_text())["initialized"] else "cli-starters/" + language) / "licenses" / name
+                # Synthetic delivery tests may select an unrelated language after initialization.
+                (resources / "licenses" / name).write_bytes(source.read_bytes() if source.is_file() else b"synthetic runtime notice")
+        for name in package_component.BUNDLED_NOTICES:
+            (resources / "licenses" / name).write_bytes(b"synthetic bundled runtime notice\n")
         (resources / "logo.png").write_bytes(b"synthetic PNG fixture")
         (resources / "logo.svg").write_text("<svg/>", encoding="utf-8")
         (resources / "en.lproj").mkdir()
@@ -165,32 +184,56 @@ class DeliveryTests(unittest.TestCase):
             entries = ci_config.matrix(ci_config.load_config(self.root))["include"]
             self.assertEqual([entry["target"] for entry in entries], list(ci_config.TARGETS))
             self.assertEqual([entry["runner"] for entry in entries],
-                             ["macos-15-intel", "macos-26", "windows-2022"])
+                             ["macos-26", "windows-2022"])
             self.assertEqual({entry["language"] for entry in entries}, {language})
 
-    def test_assembly_verifies_each_architecture_after_the_file(self):
-        inputs = []
-        for target in ci_config.TARGETS:
-            filename = self.config["cli"] + (".exe" if target == "windows-x64" else "")
-            path = self.root / "build" / target / filename
-            path.parent.mkdir()
-            path.write_bytes(synthetic_pe() if target == "windows-x64" else b"mock native slice")
-            record(self.root, target, path, True, "synthetic test")
-            inputs.append(path)
+    def rust_project(self):
+        """Switch the fixture to Rust so assembly also bundles ONNX Runtime."""
+        self.config["language"] = "rust"
+        self.write_config()
+        (self.root / "cli" / "onnxruntime.json").write_bytes(
+            (ROOT / "cli" / "onnxruntime.json").read_bytes())
+        (self.root / "cli" / "src").mkdir(parents=True)
+        (self.root / "cli" / "src" / "runtime.rs").write_bytes(
+            (ROOT / "cli" / "src" / "runtime.rs").read_bytes())
+        self.write_status()
+
+    def test_assembly_stages_every_binary_with_its_runtime_library(self):
+        self.rust_project()
+        inputs = {}
+        for target in (*ci_config.TARGETS, *ci_config.EXTRA_TARGETS):
+            name = self.config["cli"] + (".exe" if target.startswith("windows") else "")
+            library = "onnxruntime.dll" if target.startswith("windows") else "libonnxruntime.dylib"
+            directory = self.root / "build" / target
+            directory.mkdir(parents=True)
+            executable = directory / name
+            executable.write_bytes(synthetic_pe() if target.startswith("windows")
+                                   else synthetic_mach())
+            runtime = directory / library
+            runtime.write_bytes(synthetic_pe() if target.startswith("windows")
+                                else synthetic_mach(filetype=6))
+            record(self.root, target, executable, True, "synthetic test", runtime)
+            inputs[target] = (executable, runtime)
         (self.root / "assets").mkdir()
         for name in ("logo.png", "logo.svg"):
             shutil.copyfile(ROOT / "assets" / name, self.root / "assets" / name)
-        with patch.dict(os.environ, {}, clear=True), patch("build_provenance.commit", return_value=None), patch.object(ci_config.subprocess, "run") as run:
+        with patch.dict(os.environ, {}, clear=True), patch("build_provenance.commit", return_value=None):
             destination = ci_config.assemble(self.root)
-        self.assertEqual(run.call_args_list, [
-            unittest.mock.call(["lipo", "-create", str(inputs[0]), str(inputs[1]),
-                                "-output", str(self.mac)], check=True),
-            unittest.mock.call(["lipo", str(self.mac), "-verify_arch", "x86_64"], check=True),
-            unittest.mock.call(["lipo", str(self.mac), "-verify_arch", "arm64"], check=True),
-        ])
         self.assertEqual(destination, self.mac.parent.parent)
-        self.assertEqual(self.mac.stat().st_mode & 0o777, 0o755)
-        self.assertEqual(self.windows.read_bytes(), inputs[2].read_bytes())
+        staged = {("macOS", "example-cli"), ("macOS", "libonnxruntime.dylib"),
+                  ("Windows", "example-cli.exe"), ("Windows", "onnxruntime.dll"),
+                  ("Windows-arm64", "example-cli.exe"), ("Windows-arm64", "onnxruntime.dll")}
+        self.assertEqual({(path.parent.name, path.name) for path in destination.rglob("*")
+                          if path.is_file()}, staged)
+        self.assertEqual((destination / "macOS" / "example-cli").stat().st_mode & 0o777, 0o755)
+        self.assertEqual((destination / "Windows" / "example-cli.exe").read_bytes(),
+                         inputs["windows-x64"][0].read_bytes())
+        dist = self.root / "dist"
+        for target in ci_config.CLI_ASSET_ORDER:
+            archive = dist / ("example-cli-" + target + ".zip")
+            with zipfile.ZipFile(archive) as packed:
+                self.assertEqual(sorted(packed.namelist()),
+                                 sorted(path.name for path in inputs[target]))
         for name in ("logo.png", "logo.svg"):
             self.assertEqual((destination.parent / name).read_bytes(), (ROOT / "assets" / name).read_bytes())
 
@@ -272,6 +315,26 @@ class DeliveryTests(unittest.TestCase):
                 self.package()
             resource.write_bytes(content)
 
+    def test_bundled_runtime_library_is_required_and_validated(self):
+        self.config["language"] = "rust"
+        self.write_config()
+        self.write_status()
+        self.package()  # fixtures ship a valid dylib and DLL pair
+        self.mac_runtime.unlink()
+        with self.assertRaisesRegex(ValueError, "missing regular native resource"):
+            self.package()
+        self.mac_runtime.write_bytes(synthetic_mach())
+        with self.assertRaisesRegex(ValueError, "runtime library"):
+            self.package()
+        self.mac_runtime.write_bytes(synthetic_mach(filetype=6))
+        self.windows_arm_runtime.write_bytes(synthetic_pe())
+        with self.assertRaisesRegex(ValueError, "runtime library"):
+            self.package()
+        self.windows_arm_runtime.write_bytes(synthetic_pe(0xAA64))
+        self.windows_arm.unlink()
+        with self.assertRaisesRegex(ValueError, "missing regular native resource"):
+            self.package()
+
     def test_missing_or_empty_component_icon_fails(self):
         for name in ("logo.svg", "logo.png"):
             logo = self.component / "Resources" / name
@@ -303,24 +366,30 @@ class DeliveryTests(unittest.TestCase):
 
     def test_fake_headers_rejected(self):
         self.mac.write_bytes(b"\xca\xfe\xba\xbe" + b"\0" * 64)
-        with self.assertRaisesRegex(ValueError, "exactly Intel and ARM"):
+        with self.assertRaisesRegex(ValueError, "Mach-O"):
             self.package()
-        self.mac.write_bytes(synthetic_universal())
+        self.mac.write_bytes(b"\xcf\xfa\xed\xfe" + b"\0" * 64)
+        with self.assertRaisesRegex(ValueError, "arm64 Mach-O"):
+            self.package()
+        self.mac.write_bytes(synthetic_mach())
         self.windows.write_bytes(b"MZ" + b"\0" * 128)
         with self.assertRaisesRegex(ValueError, "PE32"):
             self.package()
 
-    def test_architecture_and_slice_bounds(self):
+    def test_architecture_headers_and_bounds(self):
         data = bytearray(synthetic_universal())
         struct.pack_into(">I", data, 20, 1000)
         self.mac.write_bytes(data)
         with self.assertRaisesRegex(ValueError, "bounds"):
             self.package()
-        self.mac.write_bytes(synthetic_universal())
+        self.mac.write_bytes(synthetic_mach(cpu=0x01000007))
+        with self.assertRaisesRegex(ValueError, "arm64 Mach-O"):
+            self.package()
+        self.mac.write_bytes(synthetic_mach())
         data = bytearray(synthetic_pe())
         struct.pack_into("<H", data, 68, 0xAA64)
         self.windows.write_bytes(data)
-        with self.assertRaisesRegex(ValueError, "x64"):
+        with self.assertRaisesRegex(ValueError, "0x8664"):
             self.package()
 
     def test_missing_failed_or_wrong_compile_marker(self):
@@ -437,8 +506,10 @@ class DeliveryTests(unittest.TestCase):
         archive = self.package()
         component = package_component.unpack_for_test(self.root, archive)
         self.assertEqual(component, self.root / "build" / "release-test" / "example-component.4dbase")
-        self.assertEqual((component / "Resources/bin/macOS/example-cli").read_bytes(), synthetic_universal())
+        self.assertEqual((component / "Resources/bin/macOS/example-cli").read_bytes(), synthetic_mach())
         self.assertEqual((component / "Resources/bin/macOS/example-cli").stat().st_mode & 0o777, 0o755)
+        self.assertEqual((component / "Resources/bin/macOS/libonnxruntime.dylib").read_bytes(),
+                         synthetic_mach(filetype=6))
         self.assertTrue((component / "example-component.4DZ").is_file())
         self.assertEqual((component / "Libraries/lib4d-arm64.dylib").stat().st_mode & 0o777, 0o755)
         self.assertFalse((component / "Project").exists())

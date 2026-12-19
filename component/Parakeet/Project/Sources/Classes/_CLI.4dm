@@ -45,8 +45,8 @@ Function _resolve()->$resolved : Object
 	$name:=This.executableName
 	Case of
 		: (Is macOS)
-			If ((This.target#"") & (This.target#"macOS-universal"))
-				$resolved.error:=New object("code"; "unsupported_architecture"; "message"; "macOS requires macOS-universal")
+			If ((This.target#"") & (This.target#"macOS-arm64"))
+				$resolved.error:=New object("code"; "unsupported_architecture"; "message"; "macOS requires macOS-arm64")
 				return $resolved
 			End if
 			$platform:="macOS"

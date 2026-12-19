@@ -148,12 +148,14 @@ def verify_signing_proof(root, config, revision, compile_input, unsigned_hash, a
         raise ValueError("signing proof requires verified CLI and native Libraries")
     paths = [entry["path"] for entry in signed]
     cli = "Resources/bin/macOS/" + config["cli"]
+    runtime = "Resources/bin/macOS/libonnxruntime.dylib"
+    allowed = {cli, runtime}
     if (len(set(paths)) != len(paths)
-            or not {cli, "Libraries/lib4d-arm64.dylib"} <= set(paths)
-            or any(path != cli and (not path.startswith("Libraries/")
+            or not {cli, runtime, "Libraries/lib4d-arm64.dylib"} <= set(paths)
+            or any(path not in allowed and (not path.startswith("Libraries/")
                    or any(token in ("", ".", "..") for token in path.split("/"))
                    or "\\" in path or ":" in path) for path in paths)):
-        raise ValueError("signing proof paths must identify the configured CLI and native Libraries")
+        raise ValueError("signing proof paths must identify the configured CLI, runtime library and native Libraries")
     return proof
 
 
@@ -270,13 +272,14 @@ def publish(root, repository, tag, revision, apple_signing=False, *, create_tag=
     else:
         verify_tag(root, tag, revision)
     notes = (
-        "Compiled component with universal macOS and x64 Windows CLI resources. "
+        "Compiled component with macOS arm64, Windows x64 and Windows arm64 CLI resources, "
+        "each bundling its pinned ONNX Runtime library. "
         "Class/method source is excluded; the exact final ZIP passed compiled-host acceptance. "
         + ("macOS CLI and native libraries are Developer ID signed; the DMG is notarized and stapled. "
            "The dependency-manager ZIP was repacked from that final mounted DMG. "
            if apple_signing else "Unsigned release; no Apple credentials were used. ")
         + "Adjacent acceptance evidence binds the assets, source revision, native manifests and host reports. "
-        "Native Intel/Windows 4D and installed-release download checks remain separate observations.")
+        "Windows 4D and installed-release download checks remain separate observations.")
     subprocess.run(["gh", "release", "create", tag, *(str(path) for path in assets),
                     "--repo", repository, "--verify-tag", "--title", tag, "--notes", notes],
                    cwd=root, check=True)

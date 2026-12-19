@@ -9,7 +9,7 @@
       "stdout": {
         "cli": "parakeet-cli",
         "defaultModel": "nvidia/parakeet-tdt-0.6b-v3",
-        "onnxruntime": "linked statically",
+        "onnxruntime": "1.31.1",
         "parakeet-rs": "0.5.0",
         "protocol": 1,
         "version": "0.1.0"
@@ -26,7 +26,7 @@
           {
             "available": true,
             "id": "cpu",
-            "note": "always available; statically linked ONNX Runtime"
+            "note": "always available; bundled ONNX Runtime 1.31.1"
           },
           {
             "available": true,

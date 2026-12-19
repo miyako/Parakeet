@@ -198,7 +198,7 @@ JSON line per command or event; diagnostics go to stderr.
 
 | Command | Exit | stdout |
 | --- | --- | --- |
-| `parakeet-cli --version` | 0 | `{"protocol":1,"version":"0.1.0"}` plus the default model |
+| `parakeet-cli --version` | 0 | `{"protocol":1,"version":"0.1.1"}` plus the default model |
 | `parakeet-cli backends` | 0 | available execution providers |
 | `parakeet-cli devices` | 0 | audio input devices |
 | `parakeet-cli models list [--cache-dir DIR]` | 0 | known models and installed state |

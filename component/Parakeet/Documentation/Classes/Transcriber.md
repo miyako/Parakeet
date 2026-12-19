@@ -14,7 +14,7 @@ $transcriber:=cs.Parakeet.Transcriber.new("macOS-arm64")
 `"Windows-x64"` or `"Windows-arm64"` on Windows.
 
 `version()` returns the CLI identity, for example
-`{"protocol":1,"version":"0.1.0"}` plus the default model and the linked ONNX
+`{"protocol":1,"version":"0.1.1"}` plus the default model and the linked ONNX
 Runtime backend.
 
 Every method returns an Object:

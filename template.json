@@ -6,6 +6,6 @@
   "cli": "parakeet-cli",
   "language": "rust",
   "feature": "Speech-to-text transcription with NVIDIA Parakeet ONNX models through a bundled Rust CLI",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "feature_class": "Transcriber"
 }

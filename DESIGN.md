@@ -1,78 +1,76 @@
-# **Parakeet — 4D Component & CLI Design**
+# **Parakeet — Developer Implementation Specification**
 
-Proposed architecture
+Implementation baseline
 
 Rust
 
-Windows x64 · macOS Universal
+4D component
 
-My recommendation is to build **Parakeet as a sibling of TranscribePsy2**, preserving its component architecture, process lifecycle, JSONL protocol and 4D programming conventions, but replacing the inference engine with `parakeet-rs`.
+Protocol v1
 
-There is one important advantage: `parakeet-rs` supports considerably more than conventional offline transcription. Its current implementation covers offline recognition, streaming recognition, multilingual models, unified offline/streaming models and speaker-aware transcription.&#x20;
+## **1. Product definition**
 
-[image](https://www.google.com/s2/favicons?domain=https://github.com\&sz=32)
+| Property           | Specification             |
+| ------------------ | ------------------------- |
+| Repository         | `parakeet`                |
+| Component          | `Parakeet.4dbase`         |
+| Namespace          | `Parakeet`                |
+| Public class       | `cs.Parakeet.Transcriber` |
+| Executable         | `parakeet-cli`            |
+| Implementation     | Rust                      |
+| ASR library        | `parakeet-rs`             |
+| IPC                | Versioned NDJSON          |
+| Process management | `4D.SystemWorker`         |
+| macOS              | Universal arm64 + x86_64  |
+| Windows            | x64                       |
 
-GitHub+1
+The CLI is an independently usable application. The 4D component is a thin integration layer.
 
+The public interface must remain independent of the underlying model architecture.
 
+## **2. Architecture**
 
-The component should expose these capabilities through one coherent API rather than creating separate 4D components for each model.
+```
 
-## **1. Proposed identity**
+4D Application
+  |
+  +-- cs.Parakeet.Transcriber
+        |
+        +-- Session Worker
+              |
+              +-- 4D.SystemWorker
+                    |
+                    +-- stdin: JSON control
+                    +-- stdout: NDJSON events
+                    +-- stderr: diagnostics
+                    |
+                    +-- parakeet-cli
+                          |
+                          +-- Audio capture
+                          +-- Audio decoding
+                          +-- Resampling / normalization
+                          +-- Audio segmentation
+                          +-- Model registry
+                          +-- parakeet-rs adapters
+                          +-- Inference worker
+                          +-- Event generator
 
-| Item                  | Proposed value               |
-| --------------------- | ---------------------------- |
-| Repository            | `4d-parakeet`                |
-| Component             | `Parakeet.4dbase`            |
-| 4D namespace          | `Parakeet`                   |
-| Public class          | `cs.Parakeet.Transcriber`    |
-| CLI executable        | `parakeet-cli`               |
-| Runtime               | Rust                         |
-| Inference engine      | `parakeet-rs`                |
-| Model runtime         | ONNX Runtime                 |
-| IPC                   | NDJSON over stdin/stdout     |
-| 4D process management | `4D.SystemWorker`            |
-| Platforms             | macOS Universal, Windows x64 |
+```
 
-The CLI is a standalone product, not merely an internal helper. It should be fully usable from Terminal or PowerShell without 4D.
+Mandatory architectural rules:
 
-## **2. Model support**
+- One CLI process per active transcription session.
+- One loaded model per CLI process.
+- One SystemWorker per session.
+- No HTTP or TCP.
+- No shell wrappers.
+- No executable lookup through PATH.
+- No polling of transcript files.
+- No model reloading for each utterance.
+- stdout is exclusively machine-readable.
+- stderr is exclusively diagnostic.
 
-The component should distinguish model architecture from model identity.
-
-The NVIDIA collection includes several generations and architectures, not just one Parakeet model.&#x20;
-
-[image](https://www.google.com/s2/favicons?domain=https://huggingface.co\&sz=32)
-
-a nvidia Collection
-
-
-
-[LLM Masking: Protecting Sensitive Information in AI Applications | by Akshay Chame | Medium](https://images.openai.com/static-rsc-4/PozCbg_Vv24_ffZm87FwQhy-LeovGb5s7Up7Xgqq-cYSPPquaj8erSDC559Jsr7RpFroxzRcIelkXGzbUXXHL_kJgNDa1VMc7goOB9YhVhNteTQT8GTigRIoOXliTxcfCq8UM8a1kRQ8XRIN1Ssa7ECnW78VV7cO9EEAY2uk3o4?purpose=inline)
-
-**CTC**
-
-Offline transcription. Primarily English. Supports token-level timestamps.
-
-Parakeet CTC 0.6B / 1.1B
-
-[NVIDIA Open Sources Parakeet TDT 0.6B: Fastest ASR Model | Asif Razzaq posted on the topic | LinkedIn](https://images.openai.com/static-rsc-4/ZTlLFm9AI--dK2oUNUHAjerYFyJTqG2Wat-7RYVNTD3ygDnAft5zU93gpyf6oZ1wAQQ93xkUdmLJfsmoYryTj9yUWje3cNH_WtLJuGTXqK2RtcdgrltWqV8AHYuddsxUkGcVAoDO7DWn3dYZItq-yDBx86WA-ZhBHC_g_SFPels?purpose=inline)
-
-**TDT**
-
-Offline multilingual transcription, with automatic language detection and timestamp support.
-
-Parakeet TDT 0.6B / 1.1B
-
-[NVIDIA's Parakeet-TDT-0.6B-v2: A fast, multilingual speech-to-text model | Andrei Krasilnikov posted on the topic | LinkedIn](https://images.openai.com/static-rsc-4/55LJjHbcB2-ytkezvx49GOjyxwqt24BxH_JMfGgGjiIUU7Jv6W0AKj-nTuqrT3C3SB040XkhJRtBJhZ-Fdyvb2vqOZJdH6X1q4aPN8qfkVSy-OeJZobAImMhLqSukXl0C87zzuaq6bfnZF8tm5DXmxQYKIDtC7UF45wlD2S0kDc?purpose=inline)
-
-**TDT-CTC**
-
-Additional architecture variants, including the Japanese-specific 0.6B model.
-
-Parakeet TDT-CTC 0.6B-JA
-
-The `parakeet-rs` project also implements EOU, Nemotron streaming, Unified and Multitalker recognition. These should be considered additional engine capabilities, not assumed to be interchangeable with the NVIDIA Parakeet collection.&#x20;
+These preserve the important architectural decisions in TranscribePsy2.&#x20;
 
 [image](https://www.google.com/s2/favicons?domain=https://github.com\&sz=32)
 
@@ -80,38 +78,116 @@ GitHub+1
 
 
 
-**Important:** Do not promise that every NVIDIA collection checkpoint is supported simply because it belongs to the Parakeet family. Maintain an explicit, tested compatibility registry mapping model IDs to engine architectures and capabilities.
+## **3. CLI contract**
 
-## **3. CLI design**
-
-I would use a command structure similar to Transcribepsy2, with `serve` as the primary command for persistent sessions.
-
-### **Command overview**
+### **Commands**
 
 ```
 parakeet-cli --version
 parakeet-cli --help
 
-parakeet-cli models
-parakeet-cli models info --model <path>
-parakeet-cli models validate --model <path>
-parakeet-cli models download --id <huggingface-id>
-
 parakeet-cli devices
+parakeet-cli permission
+parakeet-cli permission --request
 parakeet-cli backends
 
-parakeet-cli check --model <path>
-parakeet-cli transcribe --model <path> --input <audio-file>
-parakeet-cli serve --model <path>
+parakeet-cli models list
+parakeet-cli models info --model PATH
+parakeet-cli models validate --model PATH
+parakeet-cli models download --id REPOSITORY
+
+parakeet-cli check --model PATH
+
+parakeet-cli transcribe \
+  --model PATH \
+  --input AUDIO.wav
+
+parakeet-cli serve --model PATH
 
 parakeet-cli doctor
 ```
 
-### **3.1 One-shot transcription**
+### **Exact option contract**
+
+| Argument                | Type    | Default                |
+| ----------------------- | ------- | ---------------------- |
+| `--model`               | Path    | Required               |
+| `--model-id`            | String  | None                   |
+| `--model-type`          | Enum    | `auto`                 |
+| `--source`              | Enum    | `mic`                  |
+| `--input`               | Path    | Required for file mode |
+| `--language`            | String  | `auto`                 |
+| `--backend`             | Enum    | `auto`                 |
+| `--device`              | String  | `default`              |
+| `--threads`             | Integer | `0`                    |
+| `--timestamps`          | Enum    | `none`                 |
+| `--diarization`         | Enum    | `off`                  |
+| `--strategy`            | Enum    | `auto`                 |
+| `--chunk-ms`            | Integer | Model default          |
+| `--vad`                 | Enum    | `auto`                 |
+| `--vad-threshold-db`    | Float   | `-45`                  |
+| `--vad-margin-db`       | Float   | `10`                   |
+| `--vad-hangover-ms`     | Integer | `600`                  |
+| `--pre-roll-ms`         | Integer | `300`                  |
+| `--min-utterance-ms`    | Integer | `200`                  |
+| `--max-utterance-ms`    | Integer | `20000`                |
+| `--partial-interval-ms` | Integer | `0`                    |
+| `--max-queue-ms`        | Integer | `5000`                 |
+| `--stats-interval-ms`   | Integer | `0`                    |
+| `--format`              | Enum    | `json`                 |
+| `--output`              | Path    | stdout                 |
+| `--cache-dir`           | Path    | Platform default       |
+| `--offline`             | Flag    | false                  |
+| `--overwrite`           | Flag    | false                  |
+| `--log-level`           | Enum    | `warn`                 |
+
+Allowed enums:
+
+```
+model-type:
+  auto, ctc, tdt, eou, nemotron,
+  unified, multitalker, cohere, sortformer
+
+backend:
+  auto, cpu, webgpu, cuda, tensorrt,
+  directml, vulkan, burn, burn-wgpu, burn-metal
+
+timestamps:
+  none, sentences, words
+
+diarization:
+  off, sortformer, multitalker
+
+strategy:
+  auto, native-stream, vad-utterance, offline-chunked
+
+source:
+  mic, stdin
+
+format:
+  text, json, jsonl, srt, vtt
+```
+
+An option is accepted only if the selected model adapter implements it. Unsupported combinations must fail validation, not silently degrade.
+
+### **Exit codes**
+
+| Code | Meaning                       |
+| ---- | ----------------------------- |
+| 0    | Success                       |
+| 2    | Invalid arguments             |
+| 3    | Model error                   |
+| 4    | Audio/device/permission error |
+| 5    | Inference/protocol error      |
+| 6    | Download/network error        |
+| 7    | Output error                  |
+| 130  | Interrupted                   |
+
+### **One-shot example**
 
 ```
 parakeet-cli transcribe \
-  --model ~/.cache/parakeet/parakeet-tdt-0.6b-v3 \
+  --model ./Models/parakeet-tdt-0.6b-v3 \
   --input meeting.wav \
   --language auto \
   --timestamps words \
@@ -119,166 +195,141 @@ parakeet-cli transcribe \
   --output transcript.json
 ```
 
-Supported input:
-
-- WAV
-- FLAC
-- MP3
-- M4A/AAC
-- Other formats only where the selected audio decoder supports them.
-
-Output formats:
-
-| Format  | Description                |
-| ------- | -------------------------- |
-| `text`  | Plain transcript           |
-| `json`  | Complete structured result |
-| `srt`   | SubRip subtitles           |
-| `vtt`   | WebVTT subtitles           |
-| `jsonl` | One result per segment     |
-
-Standard output should be reserved for requested output or machine-readable data. Diagnostics go to stderr.
-
-### **3.2 Persistent transcription**
+### **Persistent example**
 
 ```
 parakeet-cli serve \
-  --model ~/.cache/parakeet/parakeet-tdt-0.6b-v3 \
+  --model ./Models/parakeet-tdt-0.6b-v3 \
   --source mic \
   --language auto \
   --backend auto \
-  --timestamps words \
-  --diarization false
+  --strategy auto \
+  --timestamps words
 ```
 
-This is the main mode used by the 4D component.
+## **4. Model compatibility matrix**
 
-The process loads the model once and remains alive until explicitly stopped.
+This is an important distinction: the NVIDIA collection and the set of models supported by `parakeet-rs` are not identical.
 
-### **3.3 Common options**
+| Model                     | Engine adapter | Mode              | Language             | Status                        |
+| ------------------------- | -------------- | ----------------- | -------------------- | ----------------------------- |
+| Parakeet CTC 0.6B         | CTC            | Offline           | English              | Conditional                   |
+| Parakeet TDT 0.6B v3      | TDT            | Offline           | 25 languages         | Conditional                   |
+| Parakeet Ultra            | TDT            | Offline           | TDT languages        | Conditional                   |
+| Orukeet INT8              | TDT            | Offline           | TDT languages        | Conditional                   |
+| Parakeet EOU 120M         | EOU            | Streaming         | English              | Conditional                   |
+| Nemotron English          | Nemotron       | Streaming         | English              | Conditional                   |
+| Nemotron Multilingual 3.5 | Nemotron       | Streaming         | Multiple locales     | Conditional                   |
+| Unified                   | Unified        | Offline/streaming | English              | Experimental                  |
+| Multitalker               | Multitalker    | Streaming         | Checkpoint-dependent | Experimental                  |
+| Sortformer v3             | Diarization    | Offline/streaming | Speaker segmentation | Conditional                   |
+| Cohere Transcribe         | Cohere         | Offline           | 14 languages         | Optional extension            |
+| Parakeet TDT-CTC 0.6B JA  | Unknown        | Offline           | Japanese             | Not supported until validated |
 
-| Option          | Values / purpose                                           |
-| --------------- | ---------------------------------------------------------- |
-| `--model`       | Local model directory                                      |
-| `--model-id`    | Hugging Face model identifier                              |
-| `--model-type`  | `auto`, `ctc`, `tdt`, `tdt-ctc`, etc.                      |
-| `--input`       | Audio file                                                 |
-| `--source`      | `mic`, `stdin`, `file`                                     |
-| `--language`    | `auto`, `en`, `ja`, `fr`, etc.                             |
-| `--backend`     | `auto`, `cpu`, `coreml`, `webgpu`, etc., where implemented |
-| `--threads`     | CPU thread count                                           |
-| `--timestamps`  | `none`, `sentences`, `words`                               |
-| `--diarization` | Enable speaker identification where supported              |
-| `--format`      | `text`, `json`, `jsonl`, `srt`, `vtt`                      |
-| `--output`      | Output file                                                |
-| `--device`      | Audio input device                                         |
-| `--cache-dir`   | Model cache                                                |
-| `--offline`     | Disable network access                                     |
-| `--overwrite`   | Permit output replacement                                  |
-| `--verbose`     | Diagnostics                                                |
+The Japanese checkpoint deserves particular attention. Its NVIDIA model card establishes its Japanese ASR capability, but does not establish compatibility with the Rust loader.&#x20;
 
-Do not expose every engine-specific setting as a universal option. For example, chunk duration and left-context configuration are relevant to some streaming architectures but not ordinary CTC inference.
+[image](https://www.google.com/s2/favicons?domain=https://huggingface.co\&sz=32)
 
-Use capability-aware validation.
+Hugging Face+1
 
-### **3.4 Model management**
 
-Model files should not be bundled inside the component ZIP.
 
-The CLI should support:
+### **Compatibility registry**
+
+Every supported model must have a registry entry containing:
 
 ```
-parakeet-cli models list
-parakeet-cli models available
-parakeet-cli models download \
-  --id nvidia/parakeet-tdt-0.6b-v3
-
-parakeet-cli models info \
-  --model ~/.cache/parakeet/parakeet-tdt-0.6b-v3
-
-parakeet-cli models validate \
-  --model ~/.cache/parakeet/parakeet-tdt-0.6b-v3
+{
+  "id": "nvidia/parakeet-tdt-0.6b-v3",
+  "family": "parakeet-tdt",
+  "engineAdapter": "tdt",
+  "mode": ["offline"],
+  "languages": ["auto"],
+  "timestamps": ["none", "sentences", "words"],
+  "speakers": false,
+  "status": "supported",
+  "requiredFiles": [
+    "encoder-model.onnx",
+    "encoder-model.onnx.data",
+    "decoder_joint-model.onnx",
+    "vocab.txt"
+  ]
+}
 ```
 
-Requirements:
+The production registry must contain the actual complete language allowlist, immutable model revision, license and file manifest.
 
-- Hugging Face model repository support.
-- Download into a predictable cache hierarchy.
-- Download resumption where feasible.
-- Verify downloaded artifacts.
-- Record model ID, revision and file manifest.
-- Support locally installed model directories.
-- Never download automatically during transcription unless explicitly requested.
+## **5. JSONL protocol**
 
-I would make the cache location configurable, with a default under the user's application data directory.
-
-## **4. JSONL protocol**
-
-This should follow the Transcribepsy2 protocol conventions.
-
-The important point is that the protocol describes transcription events, not the internal behavior of a particular Parakeet architecture.
-
-### **Event envelope**
+All events use the same envelope:
 
 ```
 {
   "protocol": 1,
   "kind": "final",
-  "seq": 12,
+  "seq": 5,
   "session": "session-uuid",
-  "id": "segment-001",
-  "t0": 1250,
-  "t1": 4380,
-  "text": "This is an example transcription.",
-  "language": "en",
-  "speaker": null,
-  "isFinal": true
+  "timestamp": "2026-12-19T13:00:00+09:00"
 }
 ```
 
-Audio timestamps are session-relative milliseconds.
+Required properties:
+
+- UTF-8.
+- One JSON object per line.
+- LF terminator.
+- Strictly increasing `seq`.
+- Session UUID.
+- Flush every event.
+- No diagnostic text on stdout.
 
 ### **Event types**
 
-| Event     | Purpose                               |
-| --------- | ------------------------------------- |
-| `ready`   | Model loaded and session initialized  |
-| `status`  | Session lifecycle                     |
-| `speech`  | Speech onset/offset, where available  |
-| `partial` | Replaceable transcription hypothesis  |
-| `final`   | Committed transcription               |
-| `speaker` | Speaker information                   |
-| `stats`   | Performance and processing statistics |
-| `warning` | Nonfatal issue                        |
-| `error`   | Structured failure                    |
-| `stopped` | Session termination                   |
+| Event     | Required fields beyond envelope                                    |
+| --------- | ------------------------------------------------------------------ |
+| `ready`   | version, model, modelType, language, backend, source, capabilities |
+| `status`  | state                                                              |
+| `speech`  | state, id, t0                                                      |
+| `partial` | id, t0, t1, text, language, isFinal                                |
+| `final`   | id, t0, t1, text, language, isFinal                                |
+| `speaker` | speakerId, t0, t1                                                  |
+| `stats`   | audioSeconds, processedSeconds, rtf                                |
+| `warning` | code, message                                                      |
+| `error`   | code, message, fatal                                               |
+| `stopped` | reason, audioSeconds, wallSeconds                                  |
 
-Additional events can include model-loading progress for the CLI's standalone mode.
+### **Canonical final event**
 
-### **Important semantic distinction**
+```
+{
+  "protocol": 1,
+  "kind": "final",
+  "seq": 5,
+  "session": "session-uuid",
+  "timestamp": "2026-12-19T13:00:00+09:00",
+  "id": "utt-000001",
+  "t0": 1200,
+  "t1": 3600,
+  "text": "We need to review the release.",
+  "language": "en",
+  "isFinal": true,
+  "durationMs": 2400,
+  "speakerId": null,
+  "tokens": []
+}
+```
 
-Not every model supports genuine streaming.
+All transcript times are integer milliseconds relative to the original audio session.
 
-The protocol must distinguish:
+### **Partial semantics**
 
-1. Native streaming: incremental inference using model state.
-2. Buffered streaming: audio chunks processed with retained context.
-3. Utterance-based transcription: speech segments decoded after detection.
-4. Offline transcription: a complete audio file decoded as one job.
+- A new partial with the same ID replaces the previous partial.
+- A final commits the utterance.
+- A final may arrive without a preceding partial.
+- A final must never be emitted twice.
+- Partial strings must never be appended to the final transcript.
 
-Never manufacture partial results for a model that only supports offline transcription.
-
-Likewise, word timestamps should only be emitted when the model/engine provides them. The engine's sentence-level or token-level timing should be preserved accurately.
-
-The protocol should retain the original Transcribepsy2 rules: strictly increasing sequence numbers, LF-delimited UTF-8, stdout exclusively for protocol frames, stderr for diagnostics, and graceful flushing before `stopped`.&#x20;
-
-[image](https://www.google.com/s2/favicons?domain=https://github.com\&sz=32)
-
-GitHub+1
-
-
-
-### **Session control through stdin**
+### **Control commands**
 
 ```
 {"cmd":"pause"}
@@ -288,13 +339,145 @@ GitHub+1
 {"cmd":"stop"}
 ```
 
-For microphone mode, stdin is the control channel.
+`stop` must flush the model tail, drain pending inference, emit remaining finals, emit `stopped`, and exit.
 
-For raw PCM mode, use a separate explicitly framed input mode. Do not mix arbitrary binary audio and JSON commands on the same unframed stream.
+Raw binary PCM must not be multiplexed with these JSON control lines without explicit framing.
 
-## **5. 4D component API**
+## **6. Rust implementation**
 
-The 4D interface should remain small and familiar.
+### **Recommended source structure**
+
+```
+cli/
+  src/
+    main.rs
+    cli.rs
+    config.rs
+    error.rs
+
+    commands/
+      serve.rs
+      transcribe.rs
+      check.rs
+      devices.rs
+      permission.rs
+      backends.rs
+      models.rs
+
+    engine/
+      adapter.rs
+      registry.rs
+      capabilities.rs
+      ctc.rs
+      tdt.rs
+      eou.rs
+      nemotron.rs
+      unified.rs
+      multitalker.rs
+      sortformer.rs
+      cohere.rs
+
+    audio/
+      capture.rs
+      decoder.rs
+      resample.rs
+      ring_buffer.rs
+      segmenter.rs
+
+    protocol/
+      event.rs
+      command.rs
+      writer.rs
+      reader.rs
+
+    model/
+      manifest.rs
+      inspect.rs
+      download.rs
+      cache.rs
+
+    platform/
+      macos.rs
+      windows.rs
+```
+
+### **Dependencies**
+
+| Dependency             | Responsibility              |
+| ---------------------- | --------------------------- |
+| `parakeet-rs`          | ASR                         |
+| `clap`                 | CLI                         |
+| `serde` / `serde_json` | Serialization               |
+| `thiserror`            | Error handling              |
+| `tracing`              | Diagnostics                 |
+| `uuid`                 | Session identity            |
+| `time` or `chrono`     | Timestamps                  |
+| `hound`                | WAV                         |
+| `symphonia`            | Optional additional formats |
+| `rubato`               | Resampling                  |
+| `crossbeam-channel`    | Bounded channels            |
+| `directories`          | Cache paths                 |
+| `hf-hub`               | Model acquisition           |
+
+Use exact dependency versions and commit `Cargo.lock`.
+
+### **Engine abstraction**
+
+The CLI must isolate model-specific APIs behind an internal interface:
+
+```
+pub trait AsrEngine: Send {
+    fn capabilities(&self) -> EngineCapabilities;
+
+    fn transcribe_file(
+        &mut self,
+        audio: AudioBuffer,
+        options: DecodeOptions
+    ) -> Result<Transcript, EngineError>;
+
+    fn push_audio(
+        &mut self,
+        audio: &[f32],
+        end_of_stream: bool
+    ) -> Result<Vec<EngineUpdate>, EngineError>;
+
+    fn flush(&mut self)
+        -> Result<Vec<EngineUpdate>, EngineError>;
+}
+```
+
+This is the product's abstraction, not a claim that every upstream adapter supports every method.
+
+### **Audio pipeline**
+
+Canonical inference audio:
+
+- 16 kHz.
+- Mono.
+- Float32.
+- Finite normalized samples.
+
+Pipeline:
+
+1. Capture.
+2. Channel mixing.
+3. Resampling.
+4. Bounded ring buffer.
+5. Segmentation or native streaming.
+6. Inference.
+7. Event serialization.
+
+Never execute inference inside an audio capture callback.
+
+Do not silently discard samples when queues overflow.
+
+## **7. 4D class contract**
+
+Public class:
+
+`cs.Parakeet.Transcriber`
+
+Construction:
 
 ```
 var $transcriber : cs.Parakeet.Transcriber
@@ -302,11 +485,34 @@ var $transcriber : cs.Parakeet.Transcriber
 $transcriber:=cs.Parakeet.Transcriber.new("macOS-universal")
 ```
 
-### **Starting a session**
+### **Methods**
+
+| Method                          | Contract                     |
+| ------------------------------- | ---------------------------- |
+| `new(target)`                   | Resolve bundled CLI          |
+| `start(options; events)`        | Start asynchronously         |
+| `stop()`                        | Graceful stop                |
+| `terminate()`                   | Immediate termination        |
+| `pause()`                       | Pause capture                |
+| `resume()`                      | Resume capture               |
+| `flush()`                       | Finalize pending audio       |
+| `devices()`                     | Enumerate input devices      |
+| `permission(request)`           | Permission status/request    |
+| `backends()`                    | Available backends           |
+| `models()`                      | Installed model information  |
+| `check(options)`                | Validate configuration       |
+| `version()`                     | Version information          |
+| `transcribeFile(path; options)` | One-shot transcription       |
+| `isRunning()`                   | Running state                |
+| `getStatus()`                   | Status snapshot              |
+| `getStats()`                    | Statistics                   |
+| `getTranscript()`               | Accumulated final transcript |
+| `clearTranscript()`             | Clear host-side history      |
+
+### **Event callbacks**
 
 ```
 var $events : Object
-var $options : Object
 
 $events:=New object
 
@@ -314,147 +520,78 @@ $events.onReady:=Formula(On_parakeet_ready($1))
 $events.onPartial:=Formula(On_parakeet_partial($1))
 $events.onFinal:=Formula(On_parakeet_final($1))
 $events.onStatus:=Formula(On_parakeet_status($1))
+$events.onSpeech:=Formula(On_parakeet_speech($1))
+$events.onSpeaker:=Formula(On_parakeet_speaker($1))
+$events.onStats:=Formula(On_parakeet_stats($1))
+$events.onWarning:=Formula(On_parakeet_warning($1))
 $events.onError:=Formula(On_parakeet_error($1))
+$events.onStopped:=Formula(On_parakeet_stopped($1))
+```
+
+### **Start example**
+
+```
+var $options : Object
 
 $options:=New object
 
 $options.model:="/Models/parakeet-tdt-0.6b-v3"
 $options.source:="mic"
 $options.language:="auto"
-$options.timestamps:="words"
 $options.backend:="auto"
+$options.timestamps:="words"
+$options.strategy:="auto"
 
 $transcriber.start($options;$events)
 ```
 
-### **Required public methods**
+`start()` returns immediately with status `starting`.
 
-| Method                          | Purpose                      |
-| ------------------------------- | ---------------------------- |
-| `new(target)`                   | Initialize and resolve CLI   |
-| `start(options; events)`        | Start persistent session     |
-| `stop()`                        | Graceful stop                |
-| `terminate()`                   | Immediate termination        |
-| `pause()`                       | Pause acquisition            |
-| `resume()`                      | Resume acquisition           |
-| `flush()`                       | Finalize pending audio       |
-| `transcribeFile(path; options)` | One-shot transcription       |
-| `devices()`                     | Enumerate audio devices      |
-| `backends()`                    | Available inference backends |
-| `models()`                      | Installed model information  |
-| `check(options)`                | Validate configuration       |
-| `version()`                     | CLI and protocol versions    |
-| `isRunning()`                   | Session state                |
-| `getStatus()`                   | Current status               |
-| `getStats()`                    | Runtime statistics           |
-| `getTranscript()`               | Accumulated final transcript |
-| `clearTranscript()`             | Clear accumulated transcript |
+Only a valid `ready` event transitions the object to `running`.
 
-For one-shot transcription, return a structured object containing text, language, duration, segments, timestamps and optional speaker information.
+### **Session state**
 
-For session transcription, partial results replace previous partials, while final results are committed exactly once.
+Allowed states:
 
-## **6. Additional 4D functionality**
+```
+idle
+starting
+running
+paused
+stopping
+stopped
+failed
+terminated
+```
 
-I would add a few conveniences beyond the original Transcribepsy2 surface.
-
-**Transcription results**
-
-A normalized result object:
+State snapshot:
 
 ```
 {
-  "text": "Hello world.",
-  "language": "en",
-  "durationMs": 2500,
-  "segments": [
-    {
-      "start": 0,
-      "end": 1200,
-      "text": "Hello world.",
-      "speaker": null,
-      "tokens": []
-    }
-  ]
+  "status": "running",
+  "epoch": 1,
+  "session": "session-uuid",
+  "model": "parakeet-tdt-0.6b-v3",
+  "backend": "cpu",
+  "source": "mic",
+  "error": null,
+  "utteranceCount": 0,
+  "finished": false
 }
 ```
 
-**Speaker diarization**
+### **Callback and worker rules**
 
-When supported, normalize speaker IDs across all compatible models:
+- Use a dedicated cooperative worker.
+- Parse stdout incrementally.
+- Drain stderr concurrently.
+- Do not block protocol parsing while executing host callbacks.
+- Catch callback exceptions.
+- Use immutable event snapshots.
+- Generation-bind all worker operations.
+- Never allow an obsolete worker to stop or mutate a replacement session.
 
-- `speakerId`
-- `start`
-- `end`
-- `text`
-
-Do not confuse diarization with simple speaker labeling. Some models can distinguish overlapping speech, whereas others cannot.
-
-**Statistics**
-
-Expose:
-
-- Model loading time.
-- Audio duration.
-- Processing duration.
-- Real-time factor (RTF).
-- Process memory usage where available.
-- Inference backend.
-- Queue depth.
-- Dropped audio samples.
-
-These are useful for benchmarking models directly from 4D.
-
-## **7. Native architecture**
-
-**4D Application**
-
-Business logic · UI · transcript handling
-
-4D.SystemWorker · stdin/stdout
-
-**Parakeet.4dbase**
-
-cs.Parakeet.Transcriber · event relay · lifecycle
-
-Versioned JSONL protocol
-
-**parakeet-cli (Rust)**
-
-Audio input
-
-Microphone / file / stdin
-
-Audio pipeline
-
-Decode / resample / normalize
-
-Model registry
-
-Architecture / capabilities
-
-Inference engine
-
-parakeet-rs
-
-**Transcript event generator**
-
-**ONNX Runtime / supported execution backend**
-
-### **Technology choices**
-
-| Layer              | Choice                                |
-| ------------------ | ------------------------------------- |
-| Language           | Rust                                  |
-| ASR                | `parakeet-rs`                         |
-| Model inference    | ONNX Runtime                          |
-| Audio capture      | miniaudio or validated native capture |
-| Audio decoding     | Symphonia, subject to format testing  |
-| IPC                | JSONL                                 |
-| Process management | 4D.SystemWorker                       |
-| Packaging          | Bundled native executable             |
-
-One important implementation detail: `parakeet-rs` has evolved beyond its earlier ONNX-only description. Its current README also describes a pure-Rust Burn backend. I would initially use its ONNX Runtime implementation as the baseline and investigate Burn separately rather than introducing two inference backends into the first release.&#x20;
+These rules follow the original TranscribePsy2 lifecycle design.&#x20;
 
 [image](https://www.google.com/s2/favicons?domain=https://github.com\&sz=32)
 
@@ -462,125 +599,129 @@ GitHub+1
 
 
 
-## **8. Repository structure**
+## **8. Packaging**
+
+| Target          | Requirement            |
+| --------------- | ---------------------- |
+| macOS arm64     | Native binary          |
+| macOS x86_64    | Native binary          |
+| macOS Universal | Combined with `lipo`   |
+| Windows x64     | MSVC native executable |
+
+Use the established 4D component template for package layout and release conventions.
+
+Do not bundle large model weights.
+
+Keep the following resources:
 
 ```
-4d-parakeet/
-│
-├── template.json
-├── package.json
-├── release-policy.json
-│
-├── cli/
-│   ├── Cargo.toml
-│   ├── Cargo.lock
-│   └── src/
-│       ├── main.rs
-│       ├── arguments.rs
-│       ├── commands/
-│       │   ├── transcribe.rs
-│       │   ├── serve.rs
-│       │   ├── models.rs
-│       │   ├── devices.rs
-│       │   └── doctor.rs
-│       ├── engine/
-│       │   ├── registry.rs
-│       │   ├── capabilities.rs
-│       │   ├── offline.rs
-│       │   ├── streaming.rs
-│       │   └── diarization.rs
-│       ├── audio/
-│       │   ├── capture.rs
-│       │   ├── decoder.rs
-│       │   └── resampler.rs
-│       ├── protocol/
-│       │   ├── events.rs
-│       │   ├── control.rs
-│       │   └── writer.rs
-│       └── model/
-│           ├── manifest.rs
-│           ├── download.rs
-│           └── validation.rs
-│
-├── component/
-│   └── parakeet/
-│       └── Project/
-│           ├── Sources/Classes/
-│           │   ├── Transcriber.4dm
-│           │   ├── _CLI.4dm
-│           │   └── _Process.4dm
-│           ├── Sources/Methods/
-│           │   ├── _ParakeetRelay.4dm
-│           │   └── _ParakeetWorker.4dm
-│           ├── Documentation/
-│           └── Resources/
-│               ├── bin/macOS/parakeet-cli
-│               ├── bin/Windows/parakeet-cli.exe
-│               └── licenses/
-│
-├── tests/
-│   ├── cli/
-│   ├── protocol/
-│   ├── models/
-│   └── host/
-│
-├── docs/
-│   ├── architecture.md
-│   ├── cli.md
-│   ├── protocol.md
-│   ├── models.md
-│   └── performance.md
-│
-└── scripts/
+Resources/
+  bin/
+    macOS/
+      parakeet-cli
+    Windows/
+      parakeet-cli.exe
+  licenses/
 ```
 
-Use the existing 4D component template and its release conventions rather than inventing a new packaging system.
+CPU should be the initial conservative baseline. Optional acceleration must be separately compiled and tested.
 
-## **9. Critical implementation decisions**
+## **9. Acceptance criteria**
 
-These are the points I would settle before handing the specification to a developer.
+A release is not complete until all of these pass.
 
-1. **Pin&#x20;**`parakeet-rs`**.** Use an immutable Git revision and lock all Rust dependencies. Do not build against floating `master`.
-2. **Model compatibility registry.** Maintain an explicit list of tested model repositories, revisions, architectures and capabilities. Reject unsupported combinations.
-3. **Japanese support.** Include the Japanese-specific model in the compatibility investigation. Do not assume all TDT models support Japanese simply because they are multilingual.
-4. **Streaming semantics.** Preserve native streaming state where available. Do not simulate native streaming by repeatedly transcribing the entire recording.
-5. **Microphone permissions.** Test actual microphone acquisition when the executable is launched from 4D, especially macOS TCC permissions.
-6. **Audio input.** Implement file transcription first, then microphone capture, then host-provided PCM input.
-7. **Memory and model lifecycle.** Load each model once per process/session. Avoid repeated initialization for every utterance.
-8. **Backend selection.** Explicit unavailable backends must fail. Automatic selection may fall back, but must report the effective backend.
-9. **Graceful shutdown.** Flush pending audio, drain inference, commit final results and then emit `stopped`.
-10. **No mandatory model download.** The component must work with an already-installed local model, including in offline environments.
+**CLI**
 
-## **10. Recommended implementation order**
+- Correct version and help output.
+- Valid model inspection.
+- Known-good offline transcription.
+- Correct JSON output.
+- Valid NDJSON events.
+- Strict sequence ordering.
+- All control commands work.
+- Graceful stop flushes pending audio.
+- No stdout diagnostics.
+- Correct error and exit codes.
+- Unicode paths work on both platforms.
 
-| Phase | Deliverable                                            |
-| ----- | ------------------------------------------------------ |
-| 1     | Rust CLI, model loading and one-shot WAV transcription |
-| 2     | Model registry, validation and model management        |
-| 3     | JSONL protocol and persistent `serve`                  |
-| 4     | Microphone capture and streaming                       |
-| 5     | 4D component and SystemWorker integration              |
-| 6     | Word timestamps, speaker support and SRT/VTT           |
-| 7     | macOS Universal and Windows x64 packaging              |
-| 8     | Performance, reliability and compatibility testing     |
+**Engine**
 
-## **11. My recommendation**
+- Every advertised model passes a pinned fixture test.
+- Language compatibility is verified.
+- Timestamp accuracy and monotonicity are tested.
+- Backend selection is verified.
+- Model reload is not required between utterances.
+- Resource release is verified.
 
-I would deliberately keep the first release focused on three primary use cases:
+**4D**
 
-- **Offline transcription:** accurate transcription of existing audio files.
-- **Live transcription:** continuous microphone transcription with incremental results.
-- **Speaker-aware transcription:** diarization where supported by the selected model.
+- Start does not block UI.
+- Running state waits for `ready`.
+- Partial replacement works.
+- Finals are committed exactly once.
+- Stop flushes.
+- Hard terminate works.
+- Duplicate start is rejected.
+- Stale workers cannot affect replacement sessions.
+- Callback errors do not kill the session.
 
-The particularly interesting feature is the ability to use the same component with different Parakeet architectures without changing the application-facing API.
+**Platform**
 
-One 4D component, one CLI, one protocol, multiple inference strategies.
+- macOS Universal works on both architectures.
+- Windows x64 works.
+- Microphone permission is tested through the actual 4D host.
+- Binary signing and release verification are completed.
 
-**Reference implementations and specifications:**
+## **10. Implementation sequence**
 
-- [Transcribepsy2 DESIGN.md](https://github.com/miyako/Transcribepsy2/blob/main/DESIGN.md?utm_source=chatgpt.com) — component architecture and protocol conventions.
-- [parakeet-rs](https://github.com/altunenes/parakeet-rs?utm_source=chatgpt.com) — inference engine and supported architectures.
-- [NVIDIA Parakeet ASR collection](https://huggingface.co/collections/nvidia/parakeet-asr?utm_source=chatgpt.com) — official model family.
-- [4D component template](https://github.com/miyako/4d-component-template?utm_source=chatgpt.com) — packaging and release conventions.
+1. **Phase 0 — Engine feasibility**
 
-The next useful step would be to turn this sketch into a full developer implementation specification, including exact CLI argument contracts, JSONL schemas, model compatibility matrix, Rust implementation requirements and 4D class method contracts.&#x20;
+   Pin `parakeet-rs`; verify CTC and TDT loading, model layouts, language coverage and platform builds.
+2. **Phase 1 — Offline CLI**
+
+   Implement WAV transcription, model inspection, validation, JSON output and error handling.
+3. **Phase 2 — Persistent process**
+
+   Implement `serve`, JSONL events, control commands and graceful shutdown.
+4. **Phase 3 — Live audio**
+
+   Implement microphone capture, resampling, streaming/VAD, partials and statistics.
+5. **Phase 4 — 4D integration**
+
+   Implement `Transcriber`, SystemWorker, callbacks, transcript accumulation and lifecycle.
+6. **Phase 5 — Packaging**
+
+   Build Universal macOS and Windows x64 binaries, integrate the component template and release workflows.
+7. **Phase 6 — Advanced models**
+
+   Investigate Japanese TDT-CTC, Sortformer, Multitalker, Unified and optional acceleration.
+
+## **11. Decisions requiring explicit approval**
+
+I recommend the following defaults:
+
+| Decision                   | Recommendation                                               |
+| -------------------------- | ------------------------------------------------------------ |
+| Engine dependency          | Pin `parakeet-rs` 0.5.0 if verified suitable                 |
+| Initial backend            | CPU                                                          |
+| Audio input                | Microphone and WAV                                           |
+| Additional audio formats   | Later, after validation                                      |
+| Japanese hybrid model      | Separate feasibility task                                    |
+| Streaming                  | Native when available; otherwise clearly identified VAD mode |
+| Model downloads            | CLI only; never implicit                                     |
+| Model weights in component | No                                                           |
+| Burn backend               | Separate optional build profile                              |
+| Windows ARM64              | Excluded from v1                                             |
+
+**One particularly important decision:** I would not make simulated streaming a substitute for native streaming. The component must identify whether a model is genuinely streaming, utterance-based, or offline-only.
+
+## **Reference material**
+
+- [TranscribePsy2 original developer specification](https://github.com/miyako/Transcribepsy2/blob/main/DESIGN.md?utm_source=chatgpt.com)
+- [parakeet-rs source](https://github.com/altunenes/parakeet-rs?utm_source=chatgpt.com)
+- [NVIDIA Parakeet model collection](https://huggingface.co/collections/nvidia/parakeet-asr?utm_source=chatgpt.com)
+- [Japanese TDT-CTC model](https://huggingface.co/nvidia/parakeet-tdt_ctc-0.6b-ja?utm_source=chatgpt.com)
+- [4D SystemWorker API](https://developer.4d.com/docs/API/SystemWorkerClass?utm_source=chatgpt.com)
+- [4D component template](https://github.com/miyako/4d-component-template?utm_source=chatgpt.com)
+
+**Final architectural recommendation:** keep the 4D interface deliberately small, put model-specific complexity entirely in Rust, and treat the CLI/JSONL boundary as a stable product API. This will make future model additions much easier without requiring changes to existing 4D applications.

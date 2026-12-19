@@ -185,8 +185,8 @@ jobs:
           source = evidence.get("source") or {}
           if (
               evidence.get("schema_version") != 1
-              or source.get("repository") != "miyako/4d-component-template"
-              or str(source.get("repository_id")) != "1441375997"
+              or source.get("repository") != "miyako/Parakeet"
+              or str(source.get("repository_id")) != "1502863081"
               or str(source.get("owner_id")) != "1725068"
               or source.get("workflow_ref") != os.environ["CALLER_WORKFLOW_REF"]
               or source.get("service_workflow_ref") != os.environ["CENTRAL_WORKFLOW_REF"]

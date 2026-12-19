@@ -4,13 +4,13 @@
     "casesPath": "/cases",
     "cases": [
       {
-        "stdout": "{\"cli\":\"parakeet-cli\",\"defaultModel\":\"nvidia/parakeet-tdt-0.6b-v3\",\"onnxruntime\":\"linked statically\",\"parakeet-rs\":\"0.5.0\",\"protocol\":1,\"version\":\"0.1.0\"}\n",
+        "stdout": "{\"cli\":\"parakeet-cli\",\"defaultModel\":\"nvidia/parakeet-tdt-0.6b-v3\",\"onnxruntime\":\"1.31.1\",\"parakeet-rs\":\"0.5.0\",\"protocol\":1,\"version\":\"0.1.0\"}\n",
         "stderr": "",
         "exitCode": 0,
         "value": {
           "cli": "parakeet-cli",
           "defaultModel": "nvidia/parakeet-tdt-0.6b-v3",
-          "onnxruntime": "linked statically",
+          "onnxruntime": "1.31.1",
           "parakeet-rs": "0.5.0",
           "protocol": 1,
           "version": "0.1.0"
@@ -78,7 +78,7 @@
         "equals": {
           "cli": "parakeet-cli",
           "defaultModel": "nvidia/parakeet-tdt-0.6b-v3",
-          "onnxruntime": "linked statically",
+          "onnxruntime": "1.31.1",
           "parakeet-rs": "0.5.0",
           "protocol": 1,
           "version": "0.1.0"
@@ -309,7 +309,7 @@
         "path": "/renamedExecutable",
         "equals": {
           "ok": true,
-          "stdout": "{\"cli\":\"parakeet-cli\",\"defaultModel\":\"nvidia/parakeet-tdt-0.6b-v3\",\"onnxruntime\":\"linked statically\",\"parakeet-rs\":\"0.5.0\",\"protocol\":1,\"version\":\"0.1.0\"}\n",
+          "stdout": "{\"cli\":\"parakeet-cli\",\"defaultModel\":\"nvidia/parakeet-tdt-0.6b-v3\",\"onnxruntime\":\"1.31.1\",\"parakeet-rs\":\"0.5.0\",\"protocol\":1,\"version\":\"0.1.0\"}\n",
           "stderr": "",
           "exitCode": 0
         }

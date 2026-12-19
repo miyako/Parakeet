@@ -1,13 +1,5 @@
 # **Parakeet — Developer Implementation Specification**
 
-Implementation baseline
-
-Rust
-
-4D component
-
-Protocol v1
-
 ## **1. Product definition**
 
 | Property           | Specification             |

@@ -28,9 +28,13 @@ class ReleaseSourceTests(unittest.TestCase):
         self.root = self.workspace / "source"
         self.origin = self.workspace / "origin.git"
         self.root.mkdir(parents=True)
+        if json.loads((ROOT / "template.json").read_text())["initialized"]:
+            self.skipTest("template-maintainer fixture requires an uninitialized template checkout")
         self.addCleanup(shutil.rmtree, self.workspace)
         for name in ("component", "cli-starters", "tests/host", ".github/workflows",
                      "scripts", "tooling"):
+            if not (ROOT / name).is_dir():
+                continue
             shutil.copytree(ROOT / name, self.root / name)
         for name in ("template.json", "package.json", "README.md", "release-policy.json",
                      "workflow-contract.json", "tests/test_cli.py", "tests/cli-contract.json"):

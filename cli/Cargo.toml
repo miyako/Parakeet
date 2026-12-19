@@ -1,0 +1,44 @@
+[package]
+name = "parakeet-cli"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "Speech-to-text transcription with NVIDIA Parakeet ONNX models"
+license = "MIT"
+
+[[bin]]
+name = "parakeet-cli"
+path = "src/main.rs"
+
+[features]
+default = []
+# The released binaries are CPU only; acceleration is a separate deliberate build.
+
+[dependencies]
+parakeet-rs = { version = "=0.5.0", default-features = false, features = ["cpu", "ort-defaults", "api-28"] }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+thiserror = "=2.0.21"
+uuid = { version = "=1.29.3", features = ["v4"] }
+chrono = { version = "=0.4.46", default-features = false, features = ["std", "clock"] }
+hound = "=3.5.1"
+crossbeam-channel = "=0.5.17"
+directories = "=6.0.0"
+ureq = { version = "=2.12.1", features = ["json"] }
+cpal = "=0.18.2"
+# SIGINT/SIGTERM handling so `serve` can flush before exiting.
+libc = "=0.2.191"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "=0.6.5"
+block2 = "=0.6.2"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+
+[profile.dev]
+opt-level = 1

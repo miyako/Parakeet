@@ -23,6 +23,8 @@ class InitializerTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         for name in ("component", "cli-starters", "tests/host", ".github/workflows", "scripts", "tooling"):
+            if not (ROOT / name).is_dir():
+                continue
             shutil.copytree(ROOT / name, self.root / name)
         for name in ("template.json", "package.json", "README.md", "release-policy.json", "workflow-contract.json"):
             shutil.copy2(ROOT / name, self.root / name)

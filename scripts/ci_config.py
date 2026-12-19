@@ -21,6 +21,13 @@ from initialize import validate as validate_initialization
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGETS = ("macos-x64", "macos-arm64", "windows-x64")
+# Additional CLI asset: cross-built on the native Intel Windows runner, so it
+# carries a build manifest with execution "not_run" and is never component
+# resource evidence.
+EXTRA_TARGETS = ("windows-arm64",)
+CLI_ASSET_NAMES = {"macos-universal": "macos-universal",
+                   "windows-x64": "windows-x64",
+                   "windows-arm64": "windows-arm64"}
 TOOL4D_DOWNLOAD_HOSTS = {"resources-download.4d.com", "builds2.4d.com"}
 SEMVER = r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
 
@@ -90,6 +97,28 @@ def matrix(config):
     ]}
 
 
+CLI_ASSET_ORDER = ("macos-universal", "windows-x64", "windows-arm64")
+
+
+def cli_asset_paths(root, config):
+    return [Path(root) / "dist" / (config["cli"] + "-" + suffix + ".zip")
+            for suffix in CLI_ASSET_ORDER]
+
+
+def cli_executable_name(config, target):
+    return config["cli"] + (".exe" if target.startswith("windows") else "")
+
+
+def write_cli_asset(archive, executable, arcname):
+    """Write a deterministic single-executable ZIP with an executable mode."""
+    info = zipfile.ZipInfo(arcname, date_time=(1980, 1, 1, 0, 0, 0))
+    info.compress_type = zipfile.ZIP_DEFLATED
+    info.create_system = 3
+    info.external_attr = (stat.S_IFREG | 0o755) << 16
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as packed:
+        packed.writestr(info, executable.read_bytes())
+
+
 def assemble(root=ROOT):
     from build_provenance import verify
     root = Path(root)
@@ -98,13 +127,18 @@ def assemble(root=ROOT):
     if any(path.is_symlink() for path in [destination, *destination.parents]):
         raise ValueError("resource assembly destination must not traverse symlinks")
     mac = destination / "macOS" / config["cli"]
-    windows = destination / "Windows" / (config["cli"] + ".exe")
-    inputs = [root / "build" / target / (config["cli"] + (".exe" if target == "windows-x64" else ""))
-              for target in TARGETS]
+    windows = destination / "Windows" / cli_executable_name(config, "windows-x64")
+    inputs = [root / "build" / target / cli_executable_name(config, target) for target in TARGETS]
     if not all(path.is_file() and not path.is_symlink() for path in inputs):
         raise ValueError("all three native build artifacts are required")
     for target, path in zip(TARGETS, inputs):
         verify(root, target, path)
+    optional = []
+    for target in EXTRA_TARGETS:
+        path = root / "build" / target / cli_executable_name(config, target)
+        if path.is_file() and not path.is_symlink():
+            verify(root, target, path)
+            optional.append((target, path))
     mac.parent.mkdir(parents=True, exist_ok=True)
     windows.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(["lipo", "-create", str(inputs[0]), str(inputs[1]), "-output", str(mac)], check=True)
@@ -115,6 +149,21 @@ def assemble(root=ROOT):
     mac.chmod(0o755)
     shutil.copyfile(inputs[2], windows)
     windows.chmod(0o755)
+    dist = root / "dist"
+    dist.mkdir(parents=True, exist_ok=True)
+    assets = [(dist / (config["cli"] + "-macos-universal.zip"), mac, config["cli"]),
+              (dist / (config["cli"] + "-windows-x64.zip"), windows, windows.name)]
+    for target, path in optional:
+        bundled = destination / "Windows-arm64" / cli_executable_name(config, target)
+        bundled.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, bundled)
+        bundled.chmod(0o755)
+        assets.append((dist / (config["cli"] + "-" + CLI_ASSET_NAMES[target] + ".zip"),
+                       bundled, bundled.name))
+    for archive, executable, arcname in assets:
+        if archive.exists():
+            archive.unlink()
+        write_cli_asset(archive, executable, arcname)
     from generate_icons import generate as copy_icons
     copy_icons(root)  # logo.png/logo.svg from assets/ into the same Resources folder
     return destination

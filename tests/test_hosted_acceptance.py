@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import accept_hosted
 import accept_local
+import ci_config
 from build_provenance import record
 import test_delivery
 
@@ -29,6 +30,14 @@ class HostedAcceptanceTests(unittest.TestCase):
             executable.parent.mkdir()
             executable.write_bytes(test_delivery.synthetic_pe() if target == "windows-x64" else b"native slice")
             record(self.root, target, executable, True, "synthetic test compiler")
+        # Assembly is mocked in these tests, so provide the release CLI ZIPs it
+        # would have written next to the component archive.
+        dist = self.root / "dist"
+        dist.mkdir(parents=True, exist_ok=True)
+        for suffix in ci_config.CLI_ASSET_ORDER:
+            path = dist / (self.fixture.config["cli"] + "-" + suffix + ".zip")
+            with zipfile.ZipFile(path, "w") as release:
+                release.writestr(self.fixture.config["cli"], b"release " + suffix.encode())
         self.host_calls = []
 
     def host(self, root, tool, component=None):
@@ -195,7 +204,8 @@ class HostedAcceptanceTests(unittest.TestCase):
         self.assertEqual(self.host_calls, [False, True, True])
         self.assertEqual(report["steps"]["signing"]["status"], "passed")
         self.assertNotEqual(report["unsigned_artifact"]["sha256"], report["artifact"]["sha256"])
-        self.assertEqual(len(report["assets"]), 3)
+        # component ZIP, three release CLI ZIPs, signing proof and DMG
+        self.assertEqual(len(report["assets"]), 6)
         for asset in report["assets"]:
             self.assertEqual(accept_hosted.sha256(self.root / asset["path"]), asset["sha256"])
         self.assertIn([sys.executable, str(helper), "sign", "--root", str(self.root),

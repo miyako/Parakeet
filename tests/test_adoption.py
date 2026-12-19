@@ -35,6 +35,8 @@ class AdoptionTests(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
         for name in ("component", "cli-starters", "tests/host", ".github/workflows", "scripts", "tooling"):
+            if not (ROOT / name).is_dir():
+                continue
             shutil.copytree(ROOT / name, self.root / name)
         for name in ("template.json", "package.json", "README.md", "LICENSE", "AGENTS.md",
                      ".gitattributes", "release-policy.json", "workflow-contract.json"):

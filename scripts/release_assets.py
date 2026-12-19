@@ -9,7 +9,7 @@ import subprocess
 import zipfile
 
 from build_provenance import commit, sha256, source_digest
-from ci_config import ROOT, TARGETS, load_config
+from ci_config import CLI_ASSET_ORDER, ROOT, TARGETS, load_config
 from release_ref import create_tag as create_release_tag, verify as verify_tag
 from sign_release import release_policies, submission_uuid
 from test_4d import _read_json, validate_status
@@ -211,7 +211,8 @@ def verify_assets(root, repository, tag, revision, apple_signing=False):
         if target == "windows-x64":
             windows_manifest = manifest
     name = config["repository"]
-    expected = ["dist/" + name + ".zip"]
+    expected = ["dist/" + name + ".zip"] + [
+        "dist/" + config["cli"] + "-" + suffix + ".zip" for suffix in CLI_ASSET_ORDER]
     if apple_signing:
         passed("signing")
         passed("signing_proof")

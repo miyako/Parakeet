@@ -1,10 +1,441 @@
 {
   "schema": 1,
   "cases": [
-    {"args": ["--version"], "exitCode": 0, "stdout": {"protocol": 1, "version": "$VERSION"}, "stderr": ""},
-    {"args": ["greet", "--name", "世界 café"], "exitCode": 0, "stdout": {"protocol": 1, "message": "Hello, 世界 café!"}, "stderr": ""},
-    {"args": ["greet", "--name", "quote\" slash\\\n"], "exitCode": 0, "stdout": {"protocol": 1, "message": "Hello, quote\" slash\\\n!"}, "stderr": ""},
-    {"args": ["greet", "--name", ""], "exitCode": 2, "stdout": "", "stderr": {"protocol": 1, "error": {"code": "invalid_arguments", "message": "expected greet --name <non-empty UTF-8 name> or --version"}}},
-    {"args": ["unknown"], "exitCode": 2, "stdout": "", "stderr": {"protocol": 1, "error": {"code": "invalid_arguments", "message": "expected greet --name <non-empty UTF-8 name> or --version"}}}
+    {
+      "args": [
+        "--version"
+      ],
+      "exitCode": 0,
+      "stdout": {
+        "cli": "parakeet-cli",
+        "defaultModel": "nvidia/parakeet-tdt-0.6b-v3",
+        "onnxruntime": "linked statically",
+        "parakeet-rs": "0.5.0",
+        "protocol": 1,
+        "version": "0.1.0"
+      },
+      "stderr": ""
+    },
+    {
+      "args": [
+        "backends"
+      ],
+      "exitCode": 0,
+      "stdout": {
+        "backends": [
+          {
+            "available": true,
+            "id": "cpu",
+            "note": "always available; statically linked ONNX Runtime"
+          },
+          {
+            "available": true,
+            "id": "auto",
+            "note": "resolves to cpu in this build"
+          },
+          {
+            "available": false,
+            "id": "coreml",
+            "note": "not compiled into this build"
+          },
+          {
+            "available": false,
+            "id": "cuda",
+            "note": "not compiled into this build (no CUDA toolchain at build time)"
+          },
+          {
+            "available": false,
+            "id": "tensorrt",
+            "note": "not compiled into this build"
+          },
+          {
+            "available": false,
+            "id": "directml",
+            "note": "not compiled into this build"
+          },
+          {
+            "available": false,
+            "id": "webgpu",
+            "note": "not compiled into this build"
+          },
+          {
+            "available": false,
+            "id": "vulkan",
+            "note": "not compiled into this build"
+          },
+          {
+            "available": false,
+            "id": "burn",
+            "note": "the burn backends are not compiled into this build"
+          }
+        ],
+        "protocol": 1
+      },
+      "stderr": ""
+    },
+    {
+      "args": [
+        "models",
+        "list",
+        "--cache-dir",
+        "/tmp/parakeet-contract-cache"
+      ],
+      "exitCode": 0,
+      "stdout": {
+        "cacheDir": "/tmp/parakeet-contract-cache",
+        "models": [
+          {
+            "adapter": "tdt",
+            "family": "parakeet-tdt",
+            "id": "nvidia/parakeet-tdt-0.6b-v3",
+            "installed": false,
+            "languages": [
+              "bg",
+              "hr",
+              "cs",
+              "da",
+              "nl",
+              "en",
+              "et",
+              "fi",
+              "fr",
+              "de",
+              "el",
+              "hu",
+              "it",
+              "lv",
+              "lt",
+              "mt",
+              "pl",
+              "pt",
+              "ro",
+              "sk",
+              "sl",
+              "es",
+              "sv",
+              "ru",
+              "uk"
+            ],
+            "mode": [
+              "offline"
+            ],
+            "notes": "Default model. 0.6B TDT, 25 European languages, offline.",
+            "path": null,
+            "requiredFiles": [
+              "encoder-model.onnx",
+              "encoder-model.onnx.data",
+              "decoder_joint-model.onnx",
+              "vocab.txt"
+            ],
+            "speakers": false,
+            "status": "supported",
+            "timestamps": [
+              "none",
+              "sentences",
+              "words"
+            ]
+          },
+          {
+            "adapter": "ctc",
+            "family": "parakeet-ctc",
+            "id": "nvidia/parakeet-ctc-0.6b",
+            "installed": false,
+            "languages": [
+              "en"
+            ],
+            "mode": [
+              "offline"
+            ],
+            "notes": "English CTC. Cannot predict punctuation, so sentence timestamps are unavailable.",
+            "path": null,
+            "requiredFiles": [
+              "model.onnx",
+              "model.onnx_data",
+              "tokenizer.json"
+            ],
+            "speakers": false,
+            "status": "supported",
+            "timestamps": [
+              "none",
+              "words"
+            ]
+          },
+          {
+            "adapter": "eou",
+            "family": "parakeet-eou",
+            "id": "nvidia/parakeet_realtime_eou_120m-v1",
+            "installed": false,
+            "languages": [
+              "en"
+            ],
+            "mode": [
+              "streaming"
+            ],
+            "notes": "Genuine streaming model with end-of-utterance detection.",
+            "path": null,
+            "requiredFiles": [
+              "encoder.onnx",
+              "decoder_joint.onnx",
+              "tokenizer.json"
+            ],
+            "speakers": false,
+            "status": "supported",
+            "timestamps": [
+              "none"
+            ]
+          },
+          {
+            "adapter": "nemotron",
+            "family": "nemotron",
+            "id": "nvidia/nemotron-speech-streaming-en-0.6b",
+            "installed": false,
+            "languages": [
+              "en"
+            ],
+            "mode": [
+              "streaming"
+            ],
+            "notes": "Verbatim streaming transcript: keeps fillers such as um and uh.",
+            "path": null,
+            "requiredFiles": [
+              "encoder.onnx",
+              "encoder.onnx.data",
+              "decoder_joint.onnx",
+              "tokenizer.model",
+              "config.json"
+            ],
+            "speakers": false,
+            "status": "supported",
+            "timestamps": [
+              "none"
+            ]
+          },
+          {
+            "adapter": "unified",
+            "family": "parakeet-unified",
+            "id": "nvidia/parakeet-unified-en-0.6b",
+            "installed": false,
+            "languages": [
+              "en"
+            ],
+            "mode": [
+              "offline",
+              "streaming"
+            ],
+            "notes": "One model for offline files and buffered streaming.",
+            "path": null,
+            "requiredFiles": [
+              "encoder.onnx",
+              "encoder.onnx.data",
+              "decoder_joint.onnx",
+              "tokenizer.model",
+              "vocab.txt"
+            ],
+            "speakers": false,
+            "status": "supported",
+            "timestamps": [
+              "none",
+              "sentences",
+              "words"
+            ]
+          },
+          {
+            "adapter": "multitalker",
+            "family": "parakeet-multitalker",
+            "id": "nvidia/multitalker-parakeet-streaming-0.6b-v1",
+            "installed": false,
+            "languages": [
+              "en"
+            ],
+            "mode": [
+              "streaming"
+            ],
+            "notes": "Per-speaker streaming needs the diarization model; not enabled in this release.",
+            "path": null,
+            "requiredFiles": [
+              "encoder.onnx",
+              "decoder_joint.onnx",
+              "tokenizer.model"
+            ],
+            "speakers": true,
+            "status": "unsupported",
+            "timestamps": [
+              "none"
+            ]
+          },
+          {
+            "adapter": "sortformer",
+            "family": "sortformer",
+            "id": "nvidia/Nemotron-3-Diarization",
+            "installed": false,
+            "languages": [],
+            "mode": [
+              "offline",
+              "streaming"
+            ],
+            "notes": "Speaker diarization is not enabled in this release.",
+            "path": null,
+            "requiredFiles": [
+              "nemotron3_diar_v3.onnx"
+            ],
+            "speakers": true,
+            "status": "unsupported",
+            "timestamps": []
+          },
+          {
+            "adapter": "cohere",
+            "family": "cohere",
+            "id": "CohereLabs/cohere-transcribe-2.0-nano",
+            "installed": false,
+            "languages": [
+              "en",
+              "fr",
+              "de",
+              "es",
+              "it",
+              "pt",
+              "nl",
+              "pl",
+              "ja",
+              "ko",
+              "zh",
+              "ru",
+              "ar",
+              "hi"
+            ],
+            "mode": [
+              "offline"
+            ],
+            "notes": "Optional extension; not enabled in this release.",
+            "path": null,
+            "requiredFiles": [
+              "encoder_model.onnx",
+              "decoder_model_merged.onnx",
+              "alignment_head.onnx",
+              "tokenizer.json"
+            ],
+            "speakers": false,
+            "status": "unsupported",
+            "timestamps": [
+              "none",
+              "sentences"
+            ]
+          },
+          {
+            "adapter": "unknown",
+            "family": "parakeet-tdt-ctc",
+            "id": "nvidia/parakeet-tdt_ctc-0.6b-ja",
+            "installed": false,
+            "languages": [
+              "ja"
+            ],
+            "mode": [
+              "offline"
+            ],
+            "notes": "Japanese checkpoint; the Rust loader has not been validated against it.",
+            "path": null,
+            "requiredFiles": [],
+            "speakers": false,
+            "status": "unsupported",
+            "timestamps": [
+              "none"
+            ]
+          }
+        ],
+        "protocol": 1
+      },
+      "stderr": ""
+    },
+    {
+      "args": [
+        "transcribe"
+      ],
+      "exitCode": 2,
+      "stdout": "",
+      "stderr": {
+        "error": {
+          "code": "invalid_arguments",
+          "message": "transcribe needs --input <file.wav>; use serve for live audio"
+        },
+        "protocol": 1
+      }
+    },
+    {
+      "args": [
+        "serve",
+        "--source",
+        "stdin"
+      ],
+      "exitCode": 2,
+      "stdout": "",
+      "stderr": {
+        "error": {
+          "code": "unsupported_option",
+          "message": "--source stdin is not supported; raw PCM needs explicit framing"
+        },
+        "protocol": 1
+      }
+    },
+    {
+      "args": [
+        "models",
+        "info",
+        "--model",
+        "/nonexistent/model"
+      ],
+      "exitCode": 3,
+      "stdout": "",
+      "stderr": {
+        "error": {
+          "code": "model_error",
+          "details": {
+            "path": "/nonexistent/model",
+            "reason": "not_a_directory"
+          },
+          "message": "--model \"/nonexistent/model\" is not an existing directory"
+        },
+        "protocol": 1
+      }
+    },
+    {
+      "args": [
+        "models",
+        "download",
+        "--id",
+        "nvidia/does-not-exist",
+        "--offline"
+      ],
+      "exitCode": 3,
+      "stdout": "",
+      "stderr": {
+        "error": {
+          "code": "model_error",
+          "message": "unknown model id \"nvidia/does-not-exist\""
+        },
+        "protocol": 1
+      }
+    },
+    {
+      "args": [
+        "transcribe",
+        "--input",
+        "/nonexistent/audio.wav",
+        "--model",
+        "/nonexistent/model"
+      ],
+      "exitCode": 3,
+      "stdout": "",
+      "stderr": {
+        "error": {
+          "code": "model_error",
+          "details": {
+            "path": "/nonexistent/model",
+            "reason": "not_a_directory"
+          },
+          "message": "--model \"/nonexistent/model\" is not an existing directory"
+        },
+        "protocol": 1
+      }
+    }
   ]
 }

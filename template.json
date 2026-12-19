@@ -1,10 +1,11 @@
 {
   "schema": 1,
-  "initialized": false,
-  "repository": "4d-component-template",
-  "namespace": "TemplateCLI",
-  "cli": "component-cli",
-  "language": null,
-  "feature": "Deterministic UTF-8 greeting example",
-  "version": "0.1.0"
+  "initialized": true,
+  "repository": "Parakeet",
+  "namespace": "Parakeet",
+  "cli": "parakeet-cli",
+  "language": "rust",
+  "feature": "Speech-to-text transcription with NVIDIA Parakeet ONNX models through a bundled Rust CLI",
+  "version": "0.1.0",
+  "feature_class": "Transcriber"
 }

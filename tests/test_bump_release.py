@@ -21,8 +21,12 @@ class BumpReleaseTests(unittest.TestCase):
     def setUp(self):
         self.root = ROOT / (".bump-release-test-" + uuid.uuid4().hex)
         self.root.mkdir()
+        if json.loads((ROOT / "template.json").read_text())["initialized"]:
+            self.skipTest("template-maintainer fixture requires an uninitialized template checkout")
         self.addCleanup(shutil.rmtree, self.root)
         for name in ("component", "cli-starters", "tests/host", ".github/workflows", "scripts", "tooling"):
+            if not (ROOT / name).is_dir():
+                continue
             shutil.copytree(ROOT / name, self.root / name)
         for name in ("template.json", "package.json", "README.md", "release-policy.json", "workflow-contract.json"):
             shutil.copy2(ROOT / name, self.root / name)

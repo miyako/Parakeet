@@ -1,8 +1,8 @@
 {
-  "name": "4d-component-template",
+  "name": "Parakeet",
   "version": "0.1.0",
   "private": true,
-  "description": "Deterministic UTF-8 greeting example",
+  "description": "Speech-to-text transcription with NVIDIA Parakeet ONNX models through a bundled Rust CLI",
   "license": "MIT",
   "tool": {
     "platform": "macos",

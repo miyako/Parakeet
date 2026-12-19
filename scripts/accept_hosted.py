@@ -9,7 +9,7 @@ import subprocess
 import sys
 
 from build_provenance import commit, sha256, verify
-from ci_config import ROOT, TARGETS, assemble, load_config, require_tool4d_host
+from ci_config import ROOT, TARGETS, assemble, cli_asset_paths, load_config, require_tool4d_host
 from compile_component import compile_component
 from package_component import package, unpack_for_test, validate_compile
 from release_assets import verify_signing_proof, verify_windows_signing
@@ -74,12 +74,17 @@ def accept(root, repository, tool4d, tag=None, require_apple_signing=False):
                 proof = verify_windows_signing(manifest, config, repository, report["commit"])
                 report["steps"]["windows_signing"] = {"status": "passed", "details": proof}
         step("assembly", lambda: assemble(root))
+        # Standalone CLI assets are assembled from the same manifests as the
+        # component resources, so they are released together with the ZIP.
+        cli_assets = cli_asset_paths(root, config)
+        if not all(path.is_file() for path in cli_assets):
+            raise ValueError("standalone CLI assets were not produced by assembly")
         source = step("source_host", lambda: test_4d(root, tool))
         (output.parent / "source-host-status.json").write_text(json.dumps(source, indent=2) + "\n")
         step("compile", lambda: compile_component(root, tool))
         archive = step("package", lambda: package(
             root, repository=repository, tag=tag or config["version"]))
-        assets = [archive]
+        assets = [archive, *cli_assets]
         if require_apple_signing:
             unsigned_hash = sha256(archive)
             unsigned = step("unsigned_compiled_host", lambda: test_4d(

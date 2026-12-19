@@ -201,6 +201,10 @@ jobs:
         with:
           name: cli-windows-release
           path: build/windows-x64
+      - uses: actions/download-artifact@v4
+        with:
+          name: cli-windows-arm64
+          path: build/windows-arm64
       - name: Download SHA-256-verified tool4D
         run: python scripts/ci_config.py download-tool4d
       - name: Build and accept unsigned component without Apple secrets

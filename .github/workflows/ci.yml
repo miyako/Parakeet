@@ -97,6 +97,17 @@ jobs:
             !build/${{ matrix.target }}/cmake/**
           if-no-files-found: error
           retention-days: 7
+      # The native Windows x64 build also cross-builds the Windows ARM64 CLI
+      # asset, whose manifest records execution "not_run".
+      - uses: actions/upload-artifact@v4
+        if: matrix.language == 'rust' && matrix.target == 'windows-x64'
+        with:
+          name: cli-windows-arm64
+          path: |
+            build/windows-arm64/*
+            !build/windows-arm64/cargo/**
+          if-no-files-found: error
+          retention-days: 7
 
   assembly:
     needs: [configuration, native]

@@ -11,6 +11,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+import ci_config
 import release_assets
 import test_delivery
 import test_host_runner
@@ -42,7 +43,7 @@ class ReleaseAssetsTests(unittest.TestCase):
                 "windows_signing": {"status": "not_run"},
             },
             "assets": [{"path": "dist/" + archive.name, "sha256": release_assets.sha256(archive),
-                        "bytes": archive.stat().st_size}],
+                        "bytes": archive.stat().st_size}, *self.cli_assets()],
         }
         for target in release_assets.TARGETS:
             self.report["steps"]["cli_test_" + target] = {
@@ -53,6 +54,19 @@ class ReleaseAssetsTests(unittest.TestCase):
             release_assets.sha256(self.fixture.windows))
         self.report["artifact"] = self.report["assets"][0]
         self.save()
+
+    def cli_assets(self):
+        dist = self.root / "dist"
+        dist.mkdir(parents=True, exist_ok=True)
+        assets = []
+        for suffix in ci_config.CLI_ASSET_ORDER:
+            path = dist / (self.fixture.config["cli"] + "-" + suffix + ".zip")
+            with zipfile.ZipFile(path, "w") as release:
+                release.writestr(self.fixture.config["cli"], b"release " + suffix.encode())
+            assets.append({"path": "dist/" + path.name,
+                           "sha256": release_assets.sha256(path),
+                           "bytes": path.stat().st_size})
+        return assets
 
     def save(self):
         self.evidence.write_text(json.dumps(self.report))
@@ -66,7 +80,11 @@ class ReleaseAssetsTests(unittest.TestCase):
         with patch.dict("os.environ", {}, clear=True):
             assets = self.verify()
         self.assertEqual([path.name for path in assets],
-                         ["example-component.zip", "example-component.acceptance.json"])
+                         ["example-component.zip",
+                          "example-cli-macos-universal.zip",
+                          "example-cli-windows-x64.zip",
+                          "example-cli-windows-arm64.zip",
+                          "example-component.acceptance.json"])
 
     def test_false_finished_wrong_commit_and_source_shaped_host_are_rejected(self):
         original = copy.deepcopy(self.report)
@@ -265,7 +283,7 @@ class ReleaseAssetsTests(unittest.TestCase):
         self.report["artifact"] = self.report["assets"][0]
         self.save()
         with patch.dict("os.environ", {}, clear=True):
-            self.assertEqual(len(self.verify()), 2)
+            self.assertEqual(len(self.verify()), 5)
         signing["signed_artifact_metadata"]["digest"] = "0" * 64
         self.save()
         with self.assertRaisesRegex(ValueError, "artifact metadata"):
@@ -306,7 +324,7 @@ class ReleaseAssetsTests(unittest.TestCase):
 
     def test_signed_publication_requires_proof_and_separate_final_host(self):
         signing, proof = self.signed_assets()
-        self.assertEqual(len(self.verify(signed=True)), 4)
+        self.assertEqual(len(self.verify(signed=True)), 7)
         original = copy.deepcopy(proof)
         for section, field, value in (
                 ("notarization", "status", "Rejected"), ("notarization", "submissionUUID", "bad"),

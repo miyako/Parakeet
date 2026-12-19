@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE base SYSTEM "http://www.4d.com/dtd/2007/base.dtd" >
+<base name="compiler" uuid="7334BEA4B79340CD98B233DAFE69EF21" collation_locale="ja">
+	<schema name="DEFAULT_SCHEMA"/>
+</base>

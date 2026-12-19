@@ -136,6 +136,17 @@ def library_name(root=ROOT, target="macos-arm64"):
     return entry["library"]
 
 
+def beside(root=ROOT, target="macos-arm64"):
+    """Return the runtime library shipped beside a built CLI, or None when none is bundled."""
+    root = Path(root)
+    if not (root / "cli" / "onnxruntime.json").is_file():
+        return None
+    library = root / "build" / target / library_name(root, target)
+    if not library.is_file() or library.is_symlink():
+        raise ValueError("bundled runtime library is missing: " + str(library))
+    return library
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=ROOT)

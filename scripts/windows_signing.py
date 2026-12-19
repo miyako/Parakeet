@@ -14,6 +14,7 @@ import urllib.error
 import urllib.request
 
 from build_cli import smoke_test
+import onnx_runtime
 from build_provenance import commit, sha256, verify
 from ci_config import load_config
 
@@ -46,7 +47,7 @@ def snapshot(root):
     manifest = binary.with_name("build-manifest.json")
     regular(binary)
     regular(manifest)
-    status = verify(root, TARGET, binary)
+    status = verify(root, TARGET, binary, onnx_runtime.beside(root, TARGET))
     if status.get("execution") != "passed":
         raise ValueError("Windows signing requires a natively tested CLI")
     if backup.exists() or any(path.is_symlink() for path in (backup, *backup.parents)):
@@ -290,7 +291,7 @@ def finalize(root, signed_dir=None):
     manifest = binary.with_name("build-manifest.json")
     for path in (binary, manifest):
         regular(path)
-    status = verify(root, TARGET, binary)
+    status = verify(root, TARGET, binary, onnx_runtime.beside(root, TARGET))
     if status.get("execution") != "passed":
         raise ValueError("Windows release requires a natively tested CLI")
     if signed_dir is None:
@@ -315,7 +316,7 @@ def finalize(root, signed_dir=None):
         raise ValueError("Windows signing manifest temporary path already exists")
     temporary.write_text(json.dumps(status, indent=2) + "\n", encoding="utf-8")
     temporary.replace(manifest)
-    verify(root, TARGET, binary)
+    verify(root, TARGET, binary, onnx_runtime.beside(root, TARGET))
 
 
 def main():

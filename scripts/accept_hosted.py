@@ -8,6 +8,7 @@ import platform
 import subprocess
 import sys
 
+import onnx_runtime
 from build_provenance import commit, sha256, verify
 from ci_config import ROOT, TARGETS, assemble, cli_asset_paths, load_config, require_tool4d_host
 from compile_component import compile_component
@@ -64,7 +65,7 @@ def accept(root, repository, tool4d, tag=None, require_apple_signing=False):
         for target in TARGETS:
             executable = root / "build" / target / (config["cli"] + (
                 ".exe" if target == "windows-x64" else ""))
-            manifest = verify(root, target, executable)
+            manifest = verify(root, target, executable, onnx_runtime.beside(root, target))
             if manifest.get("execution") != "passed":
                 raise ValueError("hosted acceptance requires native CLI execution: " + target)
             report["steps"]["cli_test_" + target] = {"status": "passed", "details": manifest}

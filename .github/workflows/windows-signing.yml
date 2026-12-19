@@ -6,15 +6,9 @@ name: Windows signing canary
 # revision below and present on the default branch before
 # miyako/4d-windows-signing will enroll the repository.
 #
-# A derived repository must replace three things before it can use this file:
-#   * the four identity guards in every job (repository, repository_id,
-#     repository_owner_id, ref) with its own values;
-#   * the concurrency group;
-#   * the CLI executable name, which is template.json "cli" (unnamed here, so
-#     scripts/windows_signing.py does not apply to this canary: it builds the
-#     plain unsigned executable and lets the central service sign it).
-# Until then the guards are false everywhere except this template, so the
-# canary is inert in a destination rather than silently signing something.
+# This repository's identity guards, concurrency group and CLI executable name
+# are already adapted, so the canary is live here and signs nothing but its own
+# run-scoped probe artifact.
 
 on:
   workflow_dispatch:
@@ -22,15 +16,15 @@ on:
 permissions: {}
 
 concurrency:
-  group: 4d-component-template-windows-signing-${{ github.ref }}
+  group: parakeet-windows-signing-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   build:
     name: Build unsigned Windows CLI
     if: >-
-      github.repository == 'miyako/4d-component-template' &&
-      github.repository_id == '1441375997' &&
+      github.repository == 'miyako/Parakeet' &&
+      github.repository_id == '1502863081' &&
       github.repository_owner_id == '1725068' &&
       github.ref == 'refs/heads/main'
     runs-on: windows-2022
@@ -60,7 +54,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: windows-unsigned-${{ github.run_id }}-${{ github.run_attempt }}
-          path: build/windows-x64/component-cli.exe
+          path: build/windows-x64/parakeet-cli.exe
           if-no-files-found: error
           retention-days: 1
           compression-level: 0
@@ -69,8 +63,8 @@ jobs:
     name: Sign through the central service
     needs: build
     if: >-
-      github.repository == 'miyako/4d-component-template' &&
-      github.repository_id == '1441375997' &&
+      github.repository == 'miyako/Parakeet' &&
+      github.repository_id == '1502863081' &&
       github.repository_owner_id == '1725068' &&
       github.ref == 'refs/heads/main'
     permissions:
@@ -86,8 +80,8 @@ jobs:
     name: Verify signed artifact and evidence
     needs: [build, sign]
     if: >-
-      github.repository == 'miyako/4d-component-template' &&
-      github.repository_id == '1441375997' &&
+      github.repository == 'miyako/Parakeet' &&
+      github.repository_id == '1502863081' &&
       github.repository_owner_id == '1725068' &&
       github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -176,8 +170,8 @@ jobs:
           root = Path("signed-artifact")
           expected_paths = {
               "evidence.json",
-              "original/component-cli.exe",
-              "signed/component-cli.exe",
+              "original/parakeet-cli.exe",
+              "signed/parakeet-cli.exe",
           }
           actual_paths = {
               path.relative_to(root).as_posix()
@@ -222,11 +216,11 @@ jobs:
           if not isinstance(files, list) or len(files) != 1:
               raise SystemExit("Evidence does not contain exactly the approved PE file")
           item = files[0]
-          if item.get("path") != "component-cli.exe":
+          if item.get("path") != "parakeet-cli.exe":
               raise SystemExit("Evidence names an unexpected executable")
 
-          original = (root / "original/component-cli.exe").read_bytes()
-          signed = (root / "signed/component-cli.exe").read_bytes()
+          original = (root / "original/parakeet-cli.exe").read_bytes()
+          signed = (root / "signed/parakeet-cli.exe").read_bytes()
           original_hash = hashlib.sha256(original).hexdigest()
           signed_hash = hashlib.sha256(signed).hexdigest()
           signature = item.get("signature") or {}

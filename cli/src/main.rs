@@ -18,7 +18,7 @@ mod signals;
 
 use std::process::ExitCode;
 
-/// Component/CLI version. `Bump version` keeps Cargo.toml and this crate in
+/// Component/CLI version. `combined Build` keeps Cargo.toml and this crate in
 /// step, and every protocol payload reports it from here.
 pub const CLI_VERSION: &str = env!("CARGO_PKG_VERSION");
 

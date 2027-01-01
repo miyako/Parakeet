@@ -14,7 +14,7 @@ $transcriber:=cs.Parakeet.Transcriber.new("macOS-arm64")
 `"Windows-x64"` or `"Windows-arm64"` on Windows.
 
 `version()` returns the CLI identity, for example
-`{"protocol":1,"version":"0.1.1"}` plus the default model and the linked ONNX
+`{"protocol":1,"version":"21.0.0"}` plus the default model and the linked ONNX
 Runtime backend.
 
 Every method returns an Object:
@@ -158,7 +158,7 @@ cs.Parakeet.Transcriber.new("macOS-arm64").terminate()
 A model folder is required. Download one once with the bundled CLI:
 
 ```sh
-"/path/to/Parakeet.4dbase/Resources/bin/macOS/parakeet-cli" models download --id nvidia/parakeet-tdt-0.6b-v3 --variant int8
+"/path/to/Parakeet.4dbase/Contents/Resources/bin/macOS/parakeet-cli" models download --id nvidia/parakeet-tdt-0.6b-v3 --variant int8
 ```
 
 The model is stored in the user cache (`~/Library/Caches/parakeet-cli` on macOS,

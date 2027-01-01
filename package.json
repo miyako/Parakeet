@@ -1,6 +1,6 @@
 {
   "name": "Parakeet",
-  "version": "0.1.1",
+  "version": "21.0.0",
   "private": true,
   "description": "Speech-to-text transcription with NVIDIA Parakeet ONNX models through a bundled Rust CLI",
   "license": "MIT",

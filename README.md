@@ -50,7 +50,7 @@ Models are not bundled (they are several hundred megabytes). Download one once
 with the CLI that ships inside the component:
 
 ```sh
-"/path/to/Components/Parakeet.4dbase/Resources/bin/macOS/parakeet-cli" \
+"/path/to/Components/Parakeet.4dbase/Contents/Resources/bin/macOS/parakeet-cli" \
   models download --id nvidia/parakeet-tdt-0.6b-v3 --variant int8
 ```
 
@@ -198,7 +198,7 @@ JSON line per command or event; diagnostics go to stderr.
 
 | Command | Exit | stdout |
 | --- | --- | --- |
-| `parakeet-cli --version` | 0 | `{"protocol":1,"version":"0.1.1"}` plus the default model |
+| `parakeet-cli --version` | 0 | `{"protocol":1,"version":"21.0.0"}` plus the default model |
 | `parakeet-cli backends` | 0 | available execution providers |
 | `parakeet-cli devices` | 0 | audio input devices |
 | `parakeet-cli models list [--cache-dir DIR]` | 0 | known models and installed state |
@@ -224,13 +224,12 @@ python3 scripts/package_component.py --tag 0.1.0 --unpack-test
 ```
 
 `scripts/accept_local.py` runs the same pipeline end to end and writes
-`build/acceptance.json`. Release publication uses the three canonical workflows:
+`build/acceptance.json`. Release publication uses the required workflows:
 
 | Workflow | Purpose |
 | --- | --- |
 | **CI** | Native builds and tests for every target, resource assembly |
-| **Bump version** | Source-only patch/minor/major version commit |
-| **Build** | Assembly, 4D compilation, package acceptance and publication |
+| **Build** | Combined patch/minor/major version bump, assembly, 4D compilation, package acceptance and publication |
 
 Expectations, gates and evidence rules are in [AGENTS.md](AGENTS.md). Release
 tags are prefix-free (`0.1.0`, never `v0.1.0`). The released CLI assets are
@@ -258,7 +257,7 @@ by their upstream repositories under their own terms.
 
 ## Releases and maintenance
 
-Component releases are produced by the three canonical workflows described in
+Component releases are produced by the required workflows described in
 [AGENTS.md](AGENTS.md) and validated by `workflow-contract.json` plus
 `scripts/workflow_contract.py`. Install the pinned validator dependency once:
 
@@ -302,3 +301,23 @@ Six Apple secret names (`APPLE_DEVELOPER_ID_CERTIFICATE`,
 `CODESIGN_APPLE_ID` live in Actions secrets. Windows signing is handled by the
 central `miyako/4d-windows-signing` reusable workflow, so this repository stores
 no Windows certificate. Local unsigned tool4d acceptance needs none of them.
+
+
+## Component package layout and releases
+
+The authoritative component version is stored in the root `Info.plist` and is
+synchronized with `package.json`, `template.json`, CLI metadata, documentation
+and host contracts. Release archives contain `<repository>.4dbase/Contents/`
+with `Contents/Info.plist` and the component resources under `Contents/`.
+
+For tool4d 20.8 host acceptance only, `scripts/test_4d.py` stages a temporary
+exact-byte runtime view with the archived `.4DZ`, `Resources`, and `Libraries`
+adjacent to one another. This view is test-only and is never substituted for the
+strict `Contents/`-based release ZIP.
+
+Run **Build** on `main` with the optional semantic `mode` input (patch is the
+default). One dispatch bumps and synchronizes the plist and other version
+surfaces, commits the prepared source, validates that exact commit, and uses
+the bumped version as the prefix-free tag. The former standalone version-bump
+workflow is no longer used. Existing tags, releases and signing policy entries
+are not rewritten.

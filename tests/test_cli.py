@@ -8,7 +8,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-# Protocol example rewritten by combined Build: {"protocol":1,"version":"21.0.1",...}
+# Protocol example rewritten by combined Build: {"protocol":1,"version":"21.0.2",...}
 VERSION_CASE = {"protocol": 1, "version": None, "cli": "parakeet-cli",
                 "defaultModel": "nvidia/parakeet-tdt-0.6b-v3",
                 "parakeet-rs": "0.5.0", "onnxruntime": "1.31.1"}
